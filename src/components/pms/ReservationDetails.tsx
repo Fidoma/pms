@@ -1,4 +1,4 @@
-import { formatEuro } from "../../lib/money.ts";
+import { formatEuro, formatMillis } from "../../lib/money.ts";
 import { formatDate } from "../../lib/format.ts";
 import type { getReservations } from "../../server/functions/pms.ts";
 
@@ -23,7 +23,7 @@ export function ReservationDetails({
   onCancel: () => void;
 }) {
   const totalNights = reservation.items.reduce((sum, item) => sum + nights(item.arrivalDate, item.departureDate), 0);
-  const total = reservation.items.reduce((sum, item) => sum + nights(item.arrivalDate, item.departureDate) * item.unitPrice, 0);
+  const total = reservation.items.reduce((sum, item) => sum + Math.round((item.quantity * item.unitPrice) / 1000), 0);
   return (
     <div className="side-dialog-stack">
       <div className="side-dialog-section-head">
@@ -63,7 +63,7 @@ export function ReservationDetails({
             </span>
             {item.articleDescription && (
               <span>
-                {item.articleDescription} · {formatEuro(item.unitPrice)}
+                {item.articleDescription} · {formatMillis(item.quantity)} × {formatEuro(item.unitPrice)}
               </span>
             )}
             {item.description && <span>{item.description}</span>}

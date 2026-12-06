@@ -143,7 +143,7 @@
 .reservation-form { max-width: 1440px; }
 .reservation-positions { display: grid; gap: 12px; }
 .reservation-positions h3 { margin: 4px 0 0; font-size: 15px; }
-.reservation-position-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(190px, 1fr) minmax(110px, .55fr) minmax(135px, .65fr) minmax(135px, .65fr) minmax(160px, .9fr) 36px; gap: 8px; align-items: end; }
+.reservation-position-row { display: grid; grid-template-columns: minmax(120px, .65fr) minmax(180px, 1fr) minmax(105px, .5fr) minmax(82px, .4fr) minmax(130px, .6fr) minmax(130px, .6fr) minmax(150px, .85fr) 36px; gap: 8px; align-items: end; }
 .reservation-position-row.head { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0 4px; }
 .reservation-position-row .field { min-width: 0; }
 .reservation-position-label { display: none; }

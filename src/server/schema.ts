@@ -95,6 +95,7 @@ export const pmsReservationItems = pgTable("pms_reservation_items", {
   roomId: uuid("room_id").notNull().references(() => pmsRooms.id),
   articleId: uuid("article_id"),
   unitPrice: integer("unit_price").notNull().default(0),
+  quantity: integer("quantity").notNull().default(1000),
   arrivalDate: date("arrival_date", { mode: "string" }).notNull(),
   departureDate: date("departure_date", { mode: "string" }).notNull(),
   description: text("description").notNull().default(""),
@@ -106,6 +107,7 @@ export const pmsReservationItems = pgTable("pms_reservation_items", {
   index("pms_reservation_items_room_period").on(table.roomId, table.arrivalDate, table.departureDate),
   check("pms_reservation_items_period", sql`${table.departureDate} > ${table.arrivalDate}`),
   check("pms_reservation_items_unit_price", sql`${table.unitPrice} between 0 and 999999999`),
+  check("pms_reservation_items_quantity", sql`${table.quantity} between 1 and 2147483647`),
 ]);
 
 export const pmsTourismReports = pgTable("pms_tourism_reports", {

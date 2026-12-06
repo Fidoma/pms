@@ -8,6 +8,7 @@ export interface ReservationPositionDraft {
   roomId: string;
   articleId: string;
   unitPrice: string;
+  quantity: string;
   arrivalDate: string;
   departureDate: string;
   description: string;
@@ -17,6 +18,12 @@ interface RoomOption {
   id: string;
   number: string;
   name: string;
+}
+
+export function quantityFromDates(arrivalDate: string, departureDate: string): string {
+  if (!arrivalDate || !departureDate) return "";
+  const days = Math.round((Date.parse(`${departureDate}T00:00:00Z`) - Date.parse(`${arrivalDate}T00:00:00Z`)) / 86_400_000);
+  return days > 0 ? String(days) : "";
 }
 
 /** Dynamische Aufenthaltspositionen nach dem Interaktionsmuster der Rechnungspositionen. */
@@ -48,6 +55,7 @@ export function ReservationPositions({
         roomId: "",
         articleId: defaultArticle?.id ?? "",
         unitPrice: defaultArticle ? (defaultArticle.unitPrice / 100).toFixed(2).replace(".", ",") : "",
+        quantity: quantityFromDates(last?.arrivalDate ?? "", last?.departureDate ?? ""),
         arrivalDate: last?.arrivalDate ?? "",
         departureDate: last?.departureDate ?? "",
         description: "",
@@ -62,6 +70,7 @@ export function ReservationPositions({
         <div>Zimmer</div>
         <div>Artikel</div>
         <div className="num">Preis</div>
+        <div className="num">Anzahl</div>
         <div>Anreise</div>
         <div>Abreise</div>
         <div>Beschreibung</div>
@@ -118,6 +127,19 @@ export function ReservationPositions({
               />
             )}
           </Field>
+          <Field label={<span className="reservation-position-label">Anzahl</span>}>
+            {(control) => (
+              <input
+                {...control}
+                aria-label={`Anzahl Position ${index + 1}`}
+                inputMode="decimal"
+                value={position.quantity}
+                required
+                disabled={disabled}
+                onChange={(event) => update(position.key, { quantity: event.target.value })}
+              />
+            )}
+          </Field>
           <Field label={<span className="reservation-position-label">Anreise</span>}>
             {(control) => (
               <input
@@ -127,7 +149,10 @@ export function ReservationPositions({
                 value={position.arrivalDate}
                 required
                 disabled={disabled}
-                onChange={(event) => update(position.key, { arrivalDate: event.target.value })}
+                onChange={(event) => {
+                  const arrivalDate = event.target.value;
+                  update(position.key, { arrivalDate, quantity: quantityFromDates(arrivalDate, position.departureDate) });
+                }}
               />
             )}
           </Field>
@@ -140,7 +165,10 @@ export function ReservationPositions({
                 value={position.departureDate}
                 required
                 disabled={disabled}
-                onChange={(event) => update(position.key, { departureDate: event.target.value })}
+                onChange={(event) => {
+                  const departureDate = event.target.value;
+                  update(position.key, { departureDate, quantity: quantityFromDates(position.arrivalDate, departureDate) });
+                }}
               />
             )}
           </Field>

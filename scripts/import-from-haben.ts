@@ -29,6 +29,9 @@ try {
       const rows = await source.unsafe<Record<string, unknown>[]>(`select * from ${table}`);
       if (rows.length === 0) continue;
       await tx`insert into ${tx(table)} ${tx(rows)} on conflict do nothing`;
+      if (table === "pms_reservation_items" && !("quantity" in rows[0]!)) {
+        await tx`update pms_reservation_items set quantity = (departure_date - arrival_date) * 1000`;
+      }
       console.log(`${table}: ${rows.length} Zeilen übernommen`);
     }
   });

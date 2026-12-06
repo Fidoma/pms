@@ -1,4 +1,4 @@
-import { formatDecimal, parseEuro } from "../../lib/money.ts";
+import { formatEuroInput, formatMillis, parseEuro, parseMillis } from "../../lib/money.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -8,7 +8,7 @@ import { saveReservation, type getReservationFormOptions, type getReservations }
 import { NewContactDialog } from "../NewContactDialog.tsx";
 import { CustomerCombobox } from "../CustomerCombobox.tsx";
 import { Field } from "../Field.tsx";
-import { ReservationPositions, type ReservationPositionDraft } from "./ReservationPositions.tsx";
+import { quantityFromDates, ReservationPositions, type ReservationPositionDraft } from "./ReservationPositions.tsx";
 
 type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
 type Options = Awaited<ReturnType<typeof getReservationFormOptions>>;
@@ -37,7 +37,8 @@ export function ReservationForm({
           key: index + 1,
           roomId: item.roomId,
           articleId: item.articleId ?? "",
-          unitPrice: formatDecimal(item.unitPrice),
+          unitPrice: formatEuroInput(item.unitPrice),
+          quantity: formatMillis(item.quantity),
           arrivalDate: item.arrivalDate,
           departureDate: item.departureDate,
           description: item.description,
@@ -47,7 +48,8 @@ export function ReservationForm({
             key: 1,
             roomId: prefill?.roomId ?? "",
             articleId: defaultArticle?.id ?? "",
-            unitPrice: defaultArticle ? formatDecimal(defaultArticle.unitPrice) : "",
+            unitPrice: defaultArticle ? formatEuroInput(defaultArticle.unitPrice) : "",
+            quantity: quantityFromDates(prefill?.arrivalDate ?? "", prefill?.departureDate ?? ""),
             arrivalDate: prefill?.arrivalDate ?? "",
             departureDate: prefill?.departureDate ?? "",
             description: "",
@@ -72,6 +74,14 @@ export function ReservationForm({
       setError(`In Position ${invalidPrice + 1} muss der Preis ein gültiger, nicht negativer Betrag sein.`);
       return;
     }
+    const invalidQuantity = positions.findIndex((position) => {
+      const quantity = parseMillis(position.quantity);
+      return quantity === null || quantity <= 0;
+    });
+    if (invalidQuantity >= 0) {
+      setError(`In Position ${invalidQuantity + 1} muss die Anzahl größer als null sein.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -80,10 +90,11 @@ export function ReservationForm({
           id: reservation?.id ?? null,
           reservation: {
             contactId,
-            items: positions.map(({ roomId, articleId, unitPrice, arrivalDate, departureDate, description }) => ({
+            items: positions.map(({ roomId, articleId, unitPrice, quantity, arrivalDate, departureDate, description }) => ({
               roomId,
               articleId: articleId || null,
               unitPrice: parseEuro(unitPrice)!,
+              quantity: parseMillis(quantity)!,
               arrivalDate,
               departureDate,
               description: description.trim(),

@@ -21,6 +21,7 @@ export const reservationItemInputSchema = z
     roomId: z.uuid("Bitte ein Zimmer auswählen."),
     articleId: z.uuid("Bitte einen gültigen Artikel auswählen.").nullable().default(null),
     unitPrice: z.number().int().min(0, "Der Preis darf nicht negativ sein.").max(999_999_999, "Der Preis ist zu hoch.").default(0),
+    quantity: z.number().int().min(1, "Die Anzahl muss größer als null sein.").max(2_147_483_647, "Die Anzahl ist zu hoch."),
     arrivalDate: z.string().refine(validIsoDate, "Die Anreise muss ein gültiges Datum sein."),
     departureDate: z.string().refine(validIsoDate, "Die Abreise muss ein gültiges Datum sein."),
     description: z.string().trim().max(2000, "Die Beschreibung darf höchstens 2.000 Zeichen lang sein.").default(""),
@@ -59,6 +60,7 @@ export async function listReservations() {
         roomId: schema.pmsReservationItems.roomId,
         articleId: schema.pmsReservationItems.articleId,
         unitPrice: schema.pmsReservationItems.unitPrice,
+        quantity: schema.pmsReservationItems.quantity,
         arrivalDate: schema.pmsReservationItems.arrivalDate,
         departureDate: schema.pmsReservationItems.departureDate,
         description: schema.pmsReservationItems.description,
@@ -228,9 +230,6 @@ export async function cancelReservation(actor: string, id: string): Promise<void
   });
 }
 
-const stayDays = (arrivalDate: string, departureDate: string) =>
-  Math.round((Date.parse(`${departureDate}T00:00:00Z`) - Date.parse(`${arrivalDate}T00:00:00Z`)) / 86_400_000);
-
 const germanDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 
 /** Erstellt aus allen Aufenthaltspositionen einen Rechnungsentwurf über die öffentliche Rechnungsschnittstelle. */
@@ -261,7 +260,7 @@ export async function createReservationInvoice(actor: string, id: string, _issue
       description: item.articleDescription || "Übernachtung",
       detail,
       itemNumber: item.articleNumber ?? "",
-      quantity: stayDays(item.arrivalDate, item.departureDate) * 1000,
+      quantity: item.quantity,
       unit: item.articleUnit ?? "Tag",
       unitPrice,
       taxRate,

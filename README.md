@@ -4,6 +4,9 @@ Eigenständiges Property-Management-System für Zimmer, Reservierungen, Housekee
 Belegungsplan und Tourismusstatistik. Das PMS hat eine eigene Datenbank und Anmeldung.
 Es greift ausschließlich über die versionierte REST-API auf Haben zu.
 
+Die Anzahl einer Reservierungsposition wird zunächst aus Anreise und Abreise berechnet
+und kann für Pauschalen vor dem Erstellen des Rechnungsentwurfs geändert werden.
+
 ## Verbindung zu Haben
 
 In Haben unter **Einstellungen → KI-Assistenten und API** ein eigenes Token für das
