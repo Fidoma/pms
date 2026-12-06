@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: pms
       POSTGRES_PASSWORD: ${PMS_DB_PASSWORD:-pms}
     volumes:
-      - pms-db:/var/lib/postgresql/data
+      - pms-db:/var/lib/postgresql
     ports:
       - "127.0.0.1:${PMS_DB_PORT:-5544}:5432"
     healthcheck:
@@ -14,6 +14,10 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+    networks:
+      default:
+        aliases:
+          - pms-database
 
   app:
     build:
@@ -23,17 +27,26 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://pms:${PMS_DB_PASSWORD:-pms}@db:5432/pms
+      DATABASE_URL: postgres://pms:${PMS_DB_PASSWORD:-pms}@pms-database:5432/pms
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3300}
       PMS_SETUP_CODE: ${PMS_SETUP_CODE}
       HABEN_API_URL: ${HABEN_API_URL:-http://host.docker.internal:3200/api/v1}
+      HABEN_API_HOST: ${HABEN_API_HOST:-}
       HABEN_API_TOKEN: ${HABEN_API_TOKEN}
       HABEN_WEB_URL: ${HABEN_WEB_URL:-http://localhost:3200}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - haben-api
     ports:
-      - "127.0.0.1:${PMS_PORT:-3300}:3000"
+      - "${PMS_BIND_ADDRESS:-127.0.0.1}:${PMS_PORT:-3300}:3000"
 
 volumes:
   pms-db:
+
+networks:
+  haben-api:
+    external: true
+    name: haben-preview_default

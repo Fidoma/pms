@@ -45,6 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       Authorization: `Bearer ${env().HABEN_API_TOKEN}`,
+      ...(env().HABEN_API_HOST ? { Host: env().HABEN_API_HOST } : {}),
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },

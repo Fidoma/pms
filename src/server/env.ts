@@ -6,6 +6,11 @@ const schema = z.object({
   BETTER_AUTH_URL: z.string().url(),
   PMS_SETUP_CODE: z.string().min(8),
   HABEN_API_URL: z.string().url(),
+  HABEN_API_HOST: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   HABEN_API_TOKEN: z.string().min(8),
   HABEN_WEB_URL: z.string().url(),
 });

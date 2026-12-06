@@ -28,6 +28,16 @@ docker compose up --build
 Das PMS ist danach unter <http://localhost:3300> erreichbar. Beim ersten Aufruf wird
 mit `PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt.
 
+Für Tests im lokalen Netzwerk kann `PMS_BIND_ADDRESS=0.0.0.0` gesetzt werden. Dann
+ist die App über `http://<IP-DES-RECHNERS>:3300` erreichbar; `BETTER_AUTH_URL` muss
+auf dieselbe Netzwerkadresse zeigen.
+
+Beim lokalen Docker-Betrieb verbindet sich PMS über das interne
+`haben-preview_default`-Netz mit der laufenden Haben-Vorschau. Für eine extern
+betriebene Haben-Instanz wird stattdessen deren HTTPS-Adresse in `HABEN_API_URL`
+eingetragen und `HABEN_API_HOST` entfernt. Der abweichende Host-Header ist nur
+für den Hostschutz des lokalen Vite-Entwicklungsservers nötig.
+
 ## Entwicklung
 
 Voraussetzung ist Bun in der Version aus `packageManager`.
