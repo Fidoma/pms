@@ -65,8 +65,10 @@ function SchedulePage() {
   const router = useRouter();
   const cancel = useServerFn(cancelPmsReservation);
   const createInvoice = useServerFn(createPmsReservationInvoice);
+  const loadFormOptions = useServerFn(getReservationFormOptions);
   const setRoomArchived = useServerFn(archiveRoom);
   const setRoomStatus = useServerFn(updateRoomCleaningStatus);
+  const [dialogOptions, setDialogOptions] = useState(options);
   const [selection, setSelection] = useState<ScheduleSelection | null>(null);
   const [creatingReservation, setCreatingReservation] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
@@ -93,11 +95,23 @@ function SchedulePage() {
     setEditingRoom(false);
     setSelectedRoomId(roomId);
   }, []);
-  const selectRange = useCallback((next: ScheduleSelection) => {
-    setCreatingReservation(false);
-    setSelection(next);
-    setNotice(null);
-  }, []);
+  async function withFreshFormOptions(open: () => void) {
+    try {
+      setDialogOptions(await loadFormOptions());
+      open();
+      setNotice(null);
+    } catch (cause) {
+      setNotice({ tone: "danger", text: errorMessage(cause) });
+    }
+  }
+  const selectRange = useCallback(
+    (next: ScheduleSelection) =>
+      void withFreshFormOptions(() => {
+        setCreatingReservation(false);
+        setSelection(next);
+      }),
+    [loadFormOptions],
+  );
   async function cancelReservation(reservation: Reservation) {
     try {
       await cancel({ data: { id: reservation.id } });
@@ -164,13 +178,14 @@ function SchedulePage() {
         query={query}
         onQuery={setQuery}
         onReservation={openReservation}
-        onCreateReservation={() => {
-          setSelection(null);
-          setCreatingReservation(true);
-          setNotice(null);
-        }}
+        onCreateReservation={() =>
+          void withFreshFormOptions(() => {
+            setSelection(null);
+            setCreatingReservation(true);
+          })
+        }
         onCreateRoom={() => setCreatingRoom(true)}
-        onSettings={() => setShowingSettings(true)}
+        onSettings={() => void withFreshFormOptions(() => setShowingSettings(true))}
         onHotelStatistics={() => setShowingHotelStatistics(true)}
         onTourismStatistics={() => setShowingTourismStatistics(true)}
       />
@@ -244,7 +259,7 @@ function SchedulePage() {
         <ReservationForm
           key={selection ? `${selection.roomId}-${selection.arrivalDate}-${selection.departureDate}` : "neu"}
           reservation={null}
-          options={options}
+          options={dialogOptions}
           prefill={selection ?? undefined}
           inDialog
           onDone={(nextNotice) => {
@@ -282,7 +297,7 @@ function SchedulePage() {
             <ReservationForm
               key={selectedReservation.id}
               reservation={selectedReservation}
-              options={options}
+              options={dialogOptions}
               inDialog
               onDone={(nextNotice) => {
                 setEditingReservation(false);
@@ -295,7 +310,7 @@ function SchedulePage() {
               reservation={selectedReservation}
               billingStatus={selectedInvoice?.listStatus ?? null}
               busy={creatingInvoiceId === selectedReservation.id}
-              onEdit={() => setEditingReservation(true)}
+              onEdit={() => void withFreshFormOptions(() => setEditingReservation(true))}
               onInvoice={() => void invoiceReservation(selectedReservation)}
               onCancel={() => setConfirming(selectedReservation)}
             />
@@ -338,7 +353,7 @@ function SchedulePage() {
       </SideDialog>
       <FormDialog open={showingSettings} title="PMS-Einstellungen" onClose={() => setShowingSettings(false)}>
         <PmsSettingsForm
-          options={options}
+          options={dialogOptions}
           archivedRooms={allRooms.filter((room) => room.archivedAt)}
           onRestoreRoom={(roomId) => changeRoomArchive(roomId, false)}
           onDone={(nextNotice) => {
