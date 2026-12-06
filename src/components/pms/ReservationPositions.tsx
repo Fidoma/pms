@@ -1,7 +1,9 @@
 import type { ArticleOption } from "./ArticleSelectCombobox.tsx";
+import { useState } from "react";
 import { Field } from "../Field.tsx";
 import { Icon } from "../Icon.tsx";
 import { ArticleSelectCombobox } from "./ArticleSelectCombobox.tsx";
+import { PriceKeypadDialog } from "./PriceKeypadDialog.tsx";
 
 export interface ReservationPositionDraft {
   key: number;
@@ -42,6 +44,9 @@ export function ReservationPositions({
   disabled: boolean;
   onChange: (positions: ReservationPositionDraft[]) => void;
 }) {
+  const [pricePositionKey, setPricePositionKey] = useState<number | null>(null);
+  const pricePosition = positions.find((position) => position.key === pricePositionKey);
+
   function update(key: number, patch: Partial<ReservationPositionDraft>) {
     onChange(positions.map((position) => (position.key === key ? { ...position, ...patch } : position)));
   }
@@ -116,15 +121,27 @@ export function ReservationPositions({
           </Field>
           <Field label={<span className="reservation-position-label">Preis</span>}>
             {(control) => (
-              <input
-                {...control}
-                aria-label={`Preis Position ${index + 1} in Euro`}
-                inputMode="decimal"
-                value={position.unitPrice}
-                required
-                disabled={disabled}
-                onChange={(event) => update(position.key, { unitPrice: event.target.value })}
-              />
+              <div className="price-input">
+                <input
+                  {...control}
+                  aria-label={`Preis Position ${index + 1} in Euro`}
+                  inputMode="decimal"
+                  value={position.unitPrice}
+                  required
+                  disabled={disabled}
+                  onChange={(event) => update(position.key, { unitPrice: event.target.value })}
+                />
+                <button
+                  type="button"
+                  className="price-keypad-trigger"
+                  aria-label={`Preis Position ${index + 1} über Zahlenfeld eingeben`}
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={() => setPricePositionKey(position.key)}
+                >
+                  <Icon name="calculator" size={17} />
+                </button>
+              </div>
             )}
           </Field>
           <Field label={<span className="reservation-position-label">Anzahl</span>}>
@@ -203,6 +220,17 @@ export function ReservationPositions({
           <Icon name="plus" size={16} /> Position hinzufügen
         </button>
       </div>
+      {pricePosition && (
+        <PriceKeypadDialog
+          value={pricePosition.unitPrice}
+          position={positions.indexOf(pricePosition) + 1}
+          onApply={(unitPrice) => {
+            update(pricePosition.key, { unitPrice });
+            setPricePositionKey(null);
+          }}
+          onClose={() => setPricePositionKey(null)}
+        />
+      )}
     </section>
   );
 }

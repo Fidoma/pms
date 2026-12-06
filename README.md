@@ -6,6 +6,7 @@ Es greift ausschließlich über die versionierte REST-API auf Haben zu.
 
 Die Anzahl einer Reservierungsposition wird zunächst aus Anreise und Abreise berechnet
 und kann für Pauschalen vor dem Erstellen des Rechnungsentwurfs geändert werden.
+Ein Zahlenfeld am Preis ermöglicht die schnelle, genaue Eingabe auf Touch-Geräten.
 
 ## Verbindung zu Haben
 

@@ -819,11 +819,31 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .reservation-form { max-width: 1440px; }
 .reservation-positions { display: grid; gap: 10px; }
 .reservation-positions h3 { margin: 4px 0 0; font-size: 15px; }
-.reservation-position-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(190px, 1fr) minmax(110px, .55fr) minmax(135px, .65fr) minmax(135px, .65fr) minmax(160px, .9fr) 36px; gap: 8px; align-items: end; }
+.reservation-position-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(190px, 1fr) minmax(110px, .55fr) minmax(110px, .55fr) minmax(135px, .65fr) minmax(135px, .65fr) minmax(160px, .9fr) 36px; gap: 8px; align-items: end; }
 .reservation-position-row.head { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0 1px; }
 .reservation-position-row .field { min-width: 0; }
 .reservation-position-label { display: none; }
 .reservation-position-actions { display: flex; align-items: center; min-height: 38px; }
+.price-input { position: relative; min-width: 0; }
+.price-input > input { width: 100%; min-width: 0; padding-right: 40px; }
+.price-keypad-trigger { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.price-keypad-trigger:hover:not(:disabled) { background: var(--hover); color: var(--accent-ink); }
+.price-keypad-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.price-keypad-trigger:disabled { opacity: .5; cursor: default; }
+.price-keypad-dialog { width: min(360px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgb(0 0 0 / .24); }
+.price-keypad-dialog::backdrop { background: rgb(0 0 0 / .4); }
+.price-keypad-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.price-keypad-dialog h2 { margin: 0; font-size: 18px; }
+.price-keypad-dialog header span { color: var(--muted); font-size: 13px; }
+.price-keypad-display { display: block; min-height: 56px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.price-keypad-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.price-keypad-grid > button { min-height: 48px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.price-keypad-grid > button:hover:not(:disabled) { background: var(--hover); }
+.price-keypad-grid > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.price-keypad-grid > .price-keypad-cancel { font-size: 12px; font-weight: 500; }
+.price-keypad-grid > .price-keypad-apply { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-size: 12px; font-weight: 600; }
+.price-keypad-grid > .price-keypad-apply:hover:not(:disabled) { background: var(--accent-hover); }
+.price-keypad-grid > button:disabled { opacity: .5; cursor: default; }
 .reservation-cols { grid-template-columns: minmax(185px, 1.2fr) minmax(120px, .8fr) minmax(150px, 1fr) 70px minmax(360px, auto); }
 .reservation-period, .reservation-room-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .reservation-status { font-size: 12px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 7px; }
