@@ -167,16 +167,6 @@ function SchedulePage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">PMS</div>
-          <h1>Belegungsplan</h1>
-        </div>
-        <div className="actions">
-          <a className="btn" href={integration.habenUrl} target="_blank" rel="noreferrer">Haben öffnen</a>
-          <button type="button" className="btn" onClick={async () => { await authClient.signOut(); await router.navigate({ to: "/login" }); }}>Abmelden</button>
-        </div>
-      </div>
       <ScheduleToolbar
         reservations={reservations}
         query={query}
@@ -192,6 +182,11 @@ function SchedulePage() {
         onSettings={() => void withFreshFormOptions(() => setShowingSettings(true))}
         onHotelStatistics={() => setShowingHotelStatistics(true)}
         onTourismStatistics={() => setShowingTourismStatistics(true)}
+        habenUrl={integration.habenUrl}
+        onLogout={async () => {
+          await authClient.signOut();
+          await router.navigate({ to: "/login" });
+        }}
       />
       <NoticeBanner notice={notice} />
       {schedule.rooms.length === 0 ? (

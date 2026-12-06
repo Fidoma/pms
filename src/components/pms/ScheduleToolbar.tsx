@@ -18,6 +18,8 @@ export function ScheduleToolbar({
   onSettings,
   onHotelStatistics,
   onTourismStatistics,
+  habenUrl,
+  onLogout,
 }: {
   reservations: Reservation[];
   query: string;
@@ -28,6 +30,8 @@ export function ScheduleToolbar({
   onSettings: () => void;
   onHotelStatistics: () => void;
   onTourismStatistics: () => void;
+  habenUrl: string;
+  onLogout: () => void | Promise<void>;
 }) {
   const results = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("de");
@@ -53,6 +57,12 @@ export function ScheduleToolbar({
         </button>
         <button type="button" className="btn" aria-label="Tourismusstatistik" title="Tourismusstatistik" onClick={onTourismStatistics}>
           <Icon name="reports" size={17} />
+        </button>
+        <a className="btn" href={habenUrl} target="_blank" rel="noreferrer" aria-label="Haben öffnen" title="Haben öffnen">
+          <Icon name="external" size={17} />
+        </a>
+        <button type="button" className="btn" aria-label="Abmelden" title="Abmelden" onClick={onLogout}>
+          <Icon name="logout" size={17} />
         </button>
       </div>
       <div className="schedule-search">
