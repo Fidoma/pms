@@ -1,10 +1,14 @@
-import { createHabenInvoice, getHabenInvoice, listHabenInvoices } from "../haben-api.ts";
+import { createHabenInvoice, getHabenInvoice, listHabenInvoices, updateHabenInvoice } from "../haben-api.ts";
 
 export const listPmsInvoices = listHabenInvoices;
 export const getPmsInvoice = getHabenInvoice;
 
 export async function createPmsInvoiceDraft(input: Parameters<typeof createHabenInvoice>[0]) {
   return createHabenInvoice(input);
+}
+
+export async function updatePmsInvoiceDraft(id: string, input: Parameters<typeof updateHabenInvoice>[1]) {
+  return updateHabenInvoice(id, input);
 }
 
 export async function pmsInvoiceAccounting(rootIds: string[]) {

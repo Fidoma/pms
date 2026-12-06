@@ -26,6 +26,21 @@ export function ReservationDetails({
   const total = reservation.items.reduce((sum, item) => sum + Math.round((item.quantity * item.unitPrice) / 1000), 0);
   return (
     <div className="side-dialog-stack">
+      {reservation.invoiceSyncPending && (
+        <div className="banner banner-warn" role="status">
+          <div>
+            <strong>Rechnungsentwurf noch nicht aktualisiert</strong>
+            <br />
+            Die Reservierung ist gespeichert. Speichere sie erneut, sobald Haben erreichbar ist.
+            {reservation.invoiceSyncError && (
+              <>
+                <br />
+                <small>{reservation.invoiceSyncError}</small>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <div className="side-dialog-section-head">
         <h3>Übersicht</h3>
       </div>

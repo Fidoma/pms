@@ -64,6 +64,23 @@ export interface HabenInvoice extends HabenInvoiceSummary {
   }>;
 }
 
+export interface HabenInvoiceDraftInput {
+  contactId: string;
+  reservationId: string;
+  serviceFrom: string;
+  serviceTo: string;
+  lines: Array<{
+    description: string;
+    detail: string;
+    itemNumber: string;
+    quantity: number;
+    unit: string;
+    unitPrice: number;
+    taxRate: number;
+    arbeitskosten?: boolean;
+  }>;
+}
+
 type Page<T> = { data: T[]; total: number };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -101,13 +118,7 @@ export function createHabenContact(input: { name: string; email?: string; strass
   return request<HabenContact>("/kontakte", { method: "POST", body: JSON.stringify(input) });
 }
 
-export async function createHabenInvoice(input: {
-  contactId: string;
-  reservationId: string;
-  serviceFrom: string;
-  serviceTo: string;
-  lines: Array<{ description: string; detail: string; itemNumber: string; quantity: number; unit: string; unitPrice: number; taxRate: number; arbeitskosten?: boolean }>;
-}) {
+export async function createHabenInvoice(input: HabenInvoiceDraftInput) {
   return withPublicUrl(await request<HabenInvoice>("/rechnungen", {
     method: "POST",
     body: JSON.stringify({
@@ -115,6 +126,19 @@ export async function createHabenInvoice(input: {
       externalSource: "pms",
       externalId: input.reservationId,
       sellerOrderReference: `PMS-${input.reservationId.slice(0, 8).toUpperCase()}`,
+      serviceFrom: input.serviceFrom,
+      serviceTo: input.serviceTo,
+      priceMode: "brutto",
+      lines: input.lines,
+    }),
+  }));
+}
+
+export async function updateHabenInvoice(id: string, input: HabenInvoiceDraftInput) {
+  return withPublicUrl(await request<HabenInvoice>(`/rechnungen/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      contactId: input.contactId,
       serviceFrom: input.serviceFrom,
       serviceTo: input.serviceTo,
       priceMode: "brutto",

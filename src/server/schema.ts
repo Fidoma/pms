@@ -78,6 +78,8 @@ export const pmsReservations = pgTable("pms_reservations", {
   departureDate: date("departure_date", { mode: "string" }).notNull(),
   status: text("status", { enum: ["confirmed", "canceled"] }).notNull().default("confirmed"),
   note: text("note").notNull().default(""),
+  invoiceSyncPending: boolean("invoice_sync_pending").notNull().default(false),
+  invoiceSyncError: text("invoice_sync_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   canceledAt: timestamp("canceled_at", { withTimezone: true }),

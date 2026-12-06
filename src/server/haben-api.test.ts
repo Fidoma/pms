@@ -62,4 +62,22 @@ describe("Haben-Anbindung", () => {
     });
     expect(invoice.url).toBe("http://localhost:3200/rechnungen/00000000-0000-4000-8000-000000000001");
   });
+
+  it("aktualisiert den vorhandenen Rechnungsentwurf ohne seine externe Referenz zu ändern", async () => {
+    const { updateHabenInvoice } = await import("./haben-api.ts");
+    await updateHabenInvoice("00000000-0000-4000-8000-000000000001", {
+      contactId: "00000000-0000-4000-8000-000000000002",
+      reservationId: "00000000-0000-4000-8000-000000000003",
+      serviceFrom: "2027-01-10",
+      serviceTo: "2027-01-12",
+      lines: [{ description: "Übernachtung", detail: "Zimmer 101", itemNumber: "LOGIS", quantity: 1500, unit: "Tag", unitPrice: 11900, taxRate: 1900 }],
+    });
+    expect(received).toMatchObject({
+      method: "PATCH",
+      path: "/api/v1/rechnungen/00000000-0000-4000-8000-000000000001",
+      body: { contactId: "00000000-0000-4000-8000-000000000002", priceMode: "brutto", lines: [{ quantity: 1500 }] },
+    });
+    expect(received?.body).not.toHaveProperty("externalSource");
+    expect(received?.body).not.toHaveProperty("externalId");
+  });
 });

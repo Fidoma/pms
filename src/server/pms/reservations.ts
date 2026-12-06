@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withActor } from "../actor.ts";
 import { db, schema } from "./database.ts";
 import { UserError } from "../errors.ts";
-import { createPmsInvoiceDraft } from "./billing.ts";
+import { createPmsInvoiceDraft, getPmsInvoice, updatePmsInvoiceDraft } from "./billing.ts";
 import { activeHostArticles, activeHostCustomers, hostArticles, hostContacts } from "./host-data.ts";
 import { getPmsSettings } from "./settings.ts";
 
@@ -48,6 +48,8 @@ export async function listReservations() {
         id: schema.pmsReservations.id,
         contactId: schema.pmsReservations.contactId,
         invoiceId: schema.pmsReservations.invoiceId,
+        invoiceSyncPending: schema.pmsReservations.invoiceSyncPending,
+        invoiceSyncError: schema.pmsReservations.invoiceSyncError,
         status: schema.pmsReservations.status,
         canceledAt: schema.pmsReservations.canceledAt,
       })
@@ -193,10 +195,16 @@ async function editableReservation(id: string) {
 }
 
 export async function updateReservation(actor: string, id: string, input: ReservationInput) {
-  await editableReservation(id);
+  const existing = await editableReservation(id);
+  if (existing.invoiceId) {
+    const invoice = await getPmsInvoice(existing.invoiceId);
+    if (invoice.status === "final") {
+      throw new ReservationError("Die Reservierung kann nicht geändert werden, weil die Rechnung bereits festgeschrieben ist. Änderungen erfordern eine Korrektur oder ein Storno in Haben.");
+    }
+  }
   const values = reservationInputSchema.parse(input);
   await validateReferences(values);
-  return translateOverlap(() =>
+  const row = await translateOverlap(() =>
     withActor(actor, async (tx) => {
       const first = values.items[0]!;
       const [row] = await tx
@@ -207,6 +215,8 @@ export async function updateReservation(actor: string, id: string, input: Reserv
           arrivalDate: first.arrivalDate,
           departureDate: first.departureDate,
           note: first.description,
+          invoiceSyncPending: Boolean(existing.invoiceId),
+          invoiceSyncError: null,
           updatedAt: new Date(),
         })
         .where(eq(schema.pmsReservations.id, id))
@@ -216,6 +226,8 @@ export async function updateReservation(actor: string, id: string, input: Reserv
       return { ...row!, items: values.items };
     }),
   );
+  if (existing.invoiceId) await synchronizeInvoiceDraft(actor, id, existing.invoiceId);
+  return row;
 }
 
 export async function cancelReservation(actor: string, id: string): Promise<void> {
@@ -232,19 +244,10 @@ export async function cancelReservation(actor: string, id: string): Promise<void
 
 const germanDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 
-/** Erstellt aus allen Aufenthaltspositionen einen Rechnungsentwurf über die öffentliche Rechnungsschnittstelle. */
-export async function createReservationInvoice(actor: string, id: string, _issueDate: string) {
-  const reservation = (await listReservations()).find((candidate) => candidate.id === id);
-  if (!reservation) throw new ReservationError("Reservierung nicht gefunden.");
-  if (reservation.status === "canceled") throw new ReservationError("Für eine stornierte Reservierung kann keine Rechnung erstellt werden.");
-  if (reservation.invoiceId) throw new ReservationError("Für diese Reservierung wurde bereits eine Rechnung erstellt.");
+function invoiceDraftInput(reservation: Reservation) {
   if (reservation.items.length === 0) throw new ReservationError("Die Reservierung enthält keine Positionen.");
-
   const serviceFrom = reservation.items.map((item) => item.arrivalDate).sort()[0]!;
-  const serviceTo = reservation.items
-    .map((item) => item.departureDate)
-    .sort()
-    .at(-1)!;
+  const serviceTo = reservation.items.map((item) => item.departureDate).sort().at(-1)!;
   const lines = reservation.items.map((item) => {
     const detail = [
       `Zimmer ${item.roomNumber}${item.roomName ? ` (${item.roomName})` : ""}`,
@@ -255,29 +258,58 @@ export async function createReservationInvoice(actor: string, id: string, _issue
       .join(" · ")
       .slice(0, 2000);
     const taxRate = item.articleTaxRate ?? 1900;
-    const unitPrice = grossPrice(item.unitPrice, taxRate, item.articlePriceIncludesTax ?? true);
     return {
       description: item.articleDescription || "Übernachtung",
       detail,
       itemNumber: item.articleNumber ?? "",
       quantity: item.quantity,
       unit: item.articleUnit ?? "Tag",
-      unitPrice,
+      unitPrice: grossPrice(item.unitPrice, taxRate, item.articlePriceIncludesTax ?? true),
       taxRate,
       arbeitskosten: false,
     };
   });
-  const invoice = await createPmsInvoiceDraft({
-    contactId: reservation.contactId,
-    reservationId: reservation.id,
-    serviceFrom,
-    serviceTo,
-    lines,
-  });
+  return { contactId: reservation.contactId, reservationId: reservation.id, serviceFrom, serviceTo, lines };
+}
+
+async function synchronizationFailed(actor: string, id: string, error: unknown): Promise<never> {
+  const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
+  await withActor(actor, (tx) =>
+    tx
+      .update(schema.pmsReservations)
+      .set({ invoiceSyncPending: true, invoiceSyncError: detail, updatedAt: new Date() })
+      .where(eq(schema.pmsReservations.id, id)),
+  );
+  throw new ReservationError("Die Reservierung wurde gespeichert, aber der Rechnungsentwurf konnte nicht aktualisiert werden. Bitte später erneut speichern.");
+}
+
+async function synchronizeInvoiceDraft(actor: string, id: string, invoiceId: string): Promise<void> {
+  try {
+    const reservation = (await listReservations()).find((candidate) => candidate.id === id);
+    if (!reservation) throw new ReservationError("Reservierung nicht gefunden.");
+    await updatePmsInvoiceDraft(invoiceId, invoiceDraftInput(reservation));
+  } catch (error) {
+    await synchronizationFailed(actor, id, error);
+  }
+  await withActor(actor, (tx) =>
+    tx
+      .update(schema.pmsReservations)
+      .set({ invoiceSyncPending: false, invoiceSyncError: null, updatedAt: new Date() })
+      .where(eq(schema.pmsReservations.id, id)),
+  );
+}
+
+/** Erstellt aus allen Aufenthaltspositionen einen Rechnungsentwurf über die öffentliche Rechnungsschnittstelle. */
+export async function createReservationInvoice(actor: string, id: string, _issueDate: string) {
+  const reservation = (await listReservations()).find((candidate) => candidate.id === id);
+  if (!reservation) throw new ReservationError("Reservierung nicht gefunden.");
+  if (reservation.status === "canceled") throw new ReservationError("Für eine stornierte Reservierung kann keine Rechnung erstellt werden.");
+  if (reservation.invoiceId) throw new ReservationError("Für diese Reservierung wurde bereits eine Rechnung erstellt.");
+  const invoice = await createPmsInvoiceDraft(invoiceDraftInput(reservation));
   const linked = await withActor(actor, (tx) =>
     tx
       .update(schema.pmsReservations)
-      .set({ invoiceId: invoice.id, updatedAt: new Date() })
+      .set({ invoiceId: invoice.id, invoiceSyncPending: false, invoiceSyncError: null, updatedAt: new Date() })
       .where(and(eq(schema.pmsReservations.id, id), isNull(schema.pmsReservations.invoiceId)))
       .returning({ id: schema.pmsReservations.id }),
   );
