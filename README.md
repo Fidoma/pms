@@ -1,0 +1,73 @@
+# Fidoma PMS
+
+Eigenständiges Property-Management-System für Zimmer, Reservierungen, Housekeeping,
+Belegungsplan und Tourismusstatistik. Das PMS hat eine eigene Datenbank und Anmeldung.
+Es greift ausschließlich über die versionierte REST-API auf Haben zu.
+
+## Verbindung zu Haben
+
+In Haben unter **Einstellungen → KI-Assistenten und API** ein eigenes Token für das
+PMS anlegen. Benötigt werden diese Rechte:
+
+- `kontakte:lesen` und `kontakte:schreiben`
+- `artikel:lesen`
+- `rechnungen:lesen` und `rechnungen:entwuerfe`
+
+Rechnungen werden mit `externalSource = pms` und der Reservierungs-ID als
+`externalId` angelegt. Wiederholte Anfragen erzeugen dadurch keine zweite Rechnung.
+Festschreiben, Versand, Storno und Zahlungsabgleich bleiben in Haben.
+
+## Start mit Docker
+
+```sh
+cp .env.example .env
+openssl rand -base64 32   # als BETTER_AUTH_SECRET in .env eintragen
+docker compose up --build
+```
+
+Das PMS ist danach unter <http://localhost:3300> erreichbar. Beim ersten Aufruf wird
+mit `PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt.
+
+## Entwicklung
+
+Voraussetzung ist Bun in der Version aus `packageManager`.
+
+```sh
+bun install
+bun run db:migrate
+bun run dev
+```
+
+Prüfungen:
+
+```sh
+bun run typecheck
+bun run test
+bun run build
+```
+
+## Vorhandene PMS-Daten übernehmen
+
+Zuerst die neue Datenbank migrieren. Danach zeigt `HABEN_DATABASE_URL` einmalig auf
+die bisherige Haben-Datenbank:
+
+```sh
+export DATABASE_URL=postgres://pms:pms@localhost:5544/pms
+export HABEN_DATABASE_URL=postgres://haben:haben@localhost:5432/haben
+bun run db:migrate
+bun run import:haben
+```
+
+Der Import übernimmt nur Tabellen mit dem Präfix `pms_`. Kontakte, Artikel und
+Rechnungen bleiben in Haben; ihre IDs werden als externe Referenzen erhalten.
+
+## Architektur
+
+- `src/server/pms`: Fachlogik und eigene PMS-Tabellen
+- `src/server/haben-api.ts`: einzige fachliche Verbindung zu Haben
+- `src/server/auth.ts`: unabhängige Anmeldung
+- `drizzle`: Migrationen ausschließlich der PMS-Datenbank
+- `scripts/import-from-haben.ts`: einmalige Übernahme aus der bisherigen Datenbank
+
+Das PMS liest oder schreibt niemals direkt in der Haben-Datenbank. Die einzige
+Ausnahme ist das ausdrücklich gestartete, einmalige Importscript.

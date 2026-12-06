@@ -1,0 +1,6 @@
+Fidoma PMS enthält aus dem AGPL-3.0-Projekt „Haben“ extrahierte und angepasste
+PMS-Komponenten. Das Ursprungsprojekt ist unter https://github.com/Speicherstadt/haben
+verfügbar. Die Lizenz steht in LICENSE.
+
+DayPilot Lite wird unter der Apache License 2.0 ausgeliefert; der Lizenztext liegt
+unter public/vendor/daypilot/LICENSE.

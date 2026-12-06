@@ -1,0 +1,51 @@
+import { createServer, type Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+let server: Server;
+let received: { authorization: string | undefined; body: Record<string, unknown> } | undefined;
+
+beforeAll(async () => {
+  process.env.DATABASE_URL = "postgres://pms:pms@localhost:5544/pms";
+  process.env.BETTER_AUTH_SECRET = "01234567890123456789012345678901";
+  process.env.BETTER_AUTH_URL = "http://localhost:3300";
+  process.env.PMS_SETUP_CODE = "12345678";
+  process.env.HABEN_API_TOKEN = "hb_test_token";
+  process.env.HABEN_WEB_URL = "http://localhost:3200";
+  server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => {
+      received = {
+        authorization: request.headers.authorization,
+        body: JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>,
+      };
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ id: "00000000-0000-4000-8000-000000000001", status: "draft", listStatus: "entwurf", number: null, net: 1000, url: "http://haben/rechnungen/1", correctsId: null, lines: [] }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Testserver konnte nicht gestartet werden.");
+  process.env.HABEN_API_URL = `http://127.0.0.1:${address.port}/api/v1`;
+});
+
+afterAll(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+
+describe("Haben-Anbindung", () => {
+  it("legt einen idempotenten Rechnungsentwurf zur Reservierung an", async () => {
+    const { createHabenInvoice } = await import("./haben-api.ts");
+    await createHabenInvoice({
+      contactId: "00000000-0000-4000-8000-000000000002",
+      reservationId: "00000000-0000-4000-8000-000000000003",
+      serviceFrom: "2027-01-10",
+      serviceTo: "2027-01-12",
+      lines: [{ description: "Übernachtung", detail: "Zimmer 101", itemNumber: "LOGIS", quantity: 2000, unit: "Tag", unitPrice: 11900, taxRate: 1900 }],
+    });
+    expect(received?.authorization).toBe("Bearer hb_test_token");
+    expect(received?.body).toMatchObject({
+      externalSource: "pms",
+      externalId: "00000000-0000-4000-8000-000000000003",
+      priceMode: "brutto",
+    });
+  });
+});
