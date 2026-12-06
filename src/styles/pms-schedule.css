@@ -176,6 +176,32 @@
 .reservation-detail-items { display: grid; gap: 12px; }
 .reservation-detail-items article { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .reservation-detail-items span { color: var(--muted); font-size: 13px; }
+.invoice-view { display: grid; gap: 20px; }
+.invoice-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.invoice-view-head h3, .invoice-view-head p { margin: 0; }
+.invoice-view-head h3 { margin-top: 4px; font-size: 22px; }
+.invoice-view-head p { margin-top: 4px; color: var(--muted); }
+.invoice-status { flex: none; padding: 5px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
+.invoice-status-bezahlt { background: color-mix(in srgb, #22a06b 16%, transparent); color: #17734d; }
+.invoice-status-ueberfaellig, .invoice-status-storniert { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.invoice-meta, .invoice-totals { display: grid; gap: 8px; margin: 0; }
+.invoice-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.invoice-meta > div { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.invoice-meta dt, .invoice-totals dt { color: var(--muted); font-size: 12px; }
+.invoice-meta dd, .invoice-totals dd { margin: 4px 0 0; font-weight: 600; }
+.invoice-lines-wrap { overflow-x: auto; }
+.invoice-lines { width: 100%; border-collapse: collapse; background: var(--surface); }
+.invoice-lines th, .invoice-lines td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.invoice-lines th { color: var(--muted); font-size: 12px; }
+.invoice-lines .num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.invoice-lines td strong, .invoice-lines td small { display: block; }
+.invoice-lines td small { margin-top: 3px; color: var(--muted); }
+.invoice-totals { justify-self: end; width: min(100%, 300px); }
+.invoice-totals > div { display: flex; justify-content: space-between; gap: 24px; }
+.invoice-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.invoice-totals .invoice-total { padding-top: 8px; border-top: 2px solid var(--line-strong); font-size: 17px; }
+.invoice-copy { margin: 0; white-space: pre-wrap; }
+.invoice-note { padding-top: 12px; border-top: 1px solid var(--line); }
 
 @media (max-width: 1100px) {
   .form-dialog > .reservation-form .reservation-position-row { grid-template-columns: 1fr 1fr; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
@@ -188,6 +214,7 @@
   .side-dialog { width: 100vw; height: calc(100dvh - 8px); margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; }
   .side-dialog-head, .side-dialog-body { padding: 16px; }
   .detail-list > div { grid-template-columns: 1fr; gap: 4px; }
+  .invoice-meta { grid-template-columns: 1fr; }
   .room-cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
   .room-cols .room-number { grid-column: 1; grid-row: 1; font-weight: 500; }
   .room-cols .room-capacity { grid-column: 2; grid-row: 1; }

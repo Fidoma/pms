@@ -15,7 +15,9 @@ PMS anlegen. Benötigt werden diese Rechte:
 
 Rechnungen werden mit `externalSource = pms` und der Reservierungs-ID als
 `externalId` angelegt. Wiederholte Anfragen erzeugen dadurch keine zweite Rechnung.
-Festschreiben, Versand, Storno und Zahlungsabgleich bleiben in Haben.
+Entwurf und festgeschriebene Rechnung zeigt PMS aus den API-Daten mit Positionen,
+Summen und Zahlungsstand an. Festschreiben, Original-PDF, Versand, Storno und
+Zahlungsabgleich bleiben in Haben.
 
 ## Start mit Docker
 

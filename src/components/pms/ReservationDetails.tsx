@@ -76,7 +76,7 @@ export function ReservationDetails({
             Bearbeiten
           </button>
           <button type="button" className="btn" disabled={busy} onClick={onInvoice}>
-            {busy ? "Erstelle …" : reservation.invoiceId ? "Rechnung anzeigen" : "Rechnung erstellen"}
+            {busy ? "Lade …" : reservation.invoiceId ? "Rechnung anzeigen" : "Rechnungsentwurf erstellen"}
           </button>
           <button type="button" className="btn btn-danger" onClick={onCancel}>
             Stornieren

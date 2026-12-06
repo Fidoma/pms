@@ -1,6 +1,7 @@
 import { createHabenInvoice, getHabenInvoice, listHabenInvoices } from "../haben-api.ts";
 
 export const listPmsInvoices = listHabenInvoices;
+export const getPmsInvoice = getHabenInvoice;
 
 export async function createPmsInvoiceDraft(input: Parameters<typeof createHabenInvoice>[0]) {
   return createHabenInvoice(input);

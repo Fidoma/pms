@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../components/NoticeBanner.tsx";
 import { FormDialog } from "../components/pms/FormDialog.tsx";
 import { HotelDashboard } from "../components/pms/HotelDashboard.tsx";
+import { InvoiceDetails } from "../components/pms/InvoiceDetails.tsx";
 import { PmsSettingsForm } from "../components/pms/PmsSettingsForm.tsx";
 import { ReservationDetails } from "../components/pms/ReservationDetails.tsx";
 import { ReservationForm } from "../components/pms/ReservationForm.tsx";
@@ -25,6 +26,7 @@ import {
   getReservationSchedule,
   getReservations,
   getPmsInvoices,
+  getPmsInvoiceDetails,
   getRooms,
   getPmsTourismReport,
   updateRoomCleaningStatus,
@@ -60,11 +62,13 @@ export const Route = createFileRoute("/")({
   component: SchedulePage,
 });
 type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
+type Invoice = Awaited<ReturnType<typeof getPmsInvoiceDetails>>;
 function SchedulePage() {
   const { schedule, options, reservations, rooms: allRooms, invoices, tourism, tourismPeriod, integration } = Route.useLoaderData();
   const router = useRouter();
   const cancel = useServerFn(cancelPmsReservation);
   const createInvoice = useServerFn(createPmsReservationInvoice);
+  const loadInvoice = useServerFn(getPmsInvoiceDetails);
   const loadFormOptions = useServerFn(getReservationFormOptions);
   const setRoomArchived = useServerFn(archiveRoom);
   const setRoomStatus = useServerFn(updateRoomCleaningStatus);
@@ -82,6 +86,7 @@ function SchedulePage() {
   const [pendingRoomStatus, setPendingRoomStatus] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Reservation | null>(null);
   const [creatingInvoiceId, setCreatingInvoiceId] = useState<string | null>(null);
+  const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
   const selectedReservation = reservations.find((reservation) => reservation.id === selectedReservationId) ?? null;
@@ -124,18 +129,17 @@ function SchedulePage() {
     }
   }
   async function invoiceReservation(reservation: Reservation) {
-    if (reservation.invoiceId) {
-      const invoice = invoices.find((candidate) => candidate.id === reservation.invoiceId);
-      if (invoice) window.open(invoice.url, "_blank", "noopener,noreferrer");
-      return;
-    }
     setCreatingInvoiceId(reservation.id);
     try {
-      const invoice = await createInvoice({ data: { id: reservation.id } });
-      window.open(invoice.url, "_blank", "noopener,noreferrer");
-      await router.invalidate();
+      const invoice = reservation.invoiceId
+        ? await loadInvoice({ data: { id: reservation.invoiceId } })
+        : await createInvoice({ data: { id: reservation.id } });
+      setViewingInvoice(invoice);
+      setSelectedReservationId(null);
+      if (!reservation.invoiceId) await router.invalidate();
     } catch (cause) {
       setNotice({ tone: "danger", text: errorMessage(cause) });
+    } finally {
       setCreatingInvoiceId(null);
     }
   }
@@ -315,6 +319,14 @@ function SchedulePage() {
               onCancel={() => setConfirming(selectedReservation)}
             />
           ))}
+      </SideDialog>
+      <SideDialog
+        open={viewingInvoice !== null}
+        title={viewingInvoice?.number ? `Rechnung ${viewingInvoice.number}` : "Rechnungsentwurf"}
+        caption={viewingInvoice ? viewingInvoice.customer : undefined}
+        onClose={() => setViewingInvoice(null)}
+      >
+        {viewingInvoice && <InvoiceDetails invoice={viewingInvoice} />}
       </SideDialog>
       <SideDialog
         open={selectedRoom !== null}

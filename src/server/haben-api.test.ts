@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 let server: Server;
-let received: { authorization: string | undefined; body: Record<string, unknown> } | undefined;
+let received: { authorization: string | undefined; method: string | undefined; path: string | undefined; body: Record<string, unknown> } | undefined;
 
 beforeAll(async () => {
   process.env.DATABASE_URL = "postgres://pms:pms@localhost:5544/pms";
@@ -15,9 +15,12 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk) => chunks.push(chunk));
     request.on("end", () => {
+      const text = Buffer.concat(chunks).toString("utf8");
       received = {
         authorization: request.headers.authorization,
-        body: JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>,
+        method: request.method,
+        path: request.url,
+        body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
       };
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify({ id: "00000000-0000-4000-8000-000000000001", status: "draft", listStatus: "entwurf", number: null, net: 1000, url: "http://haben/rechnungen/1", correctsId: null, lines: [] }));
@@ -47,5 +50,15 @@ describe("Haben-Anbindung", () => {
       externalId: "00000000-0000-4000-8000-000000000003",
       priceMode: "brutto",
     });
+  });
+
+  it("liest die Rechnung für die PMS-Ansicht und verwendet die öffentliche Haben-Adresse", async () => {
+    const { getHabenInvoice } = await import("./haben-api.ts");
+    const invoice = await getHabenInvoice("00000000-0000-4000-8000-000000000001");
+    expect(received).toMatchObject({
+      method: "GET",
+      path: "/api/v1/rechnungen/00000000-0000-4000-8000-000000000001",
+    });
+    expect(invoice.url).toBe("http://localhost:3200/rechnungen/00000000-0000-4000-8000-000000000001");
   });
 });

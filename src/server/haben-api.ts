@@ -26,16 +26,42 @@ export interface HabenArticle {
 
 export interface HabenInvoiceSummary {
   id: string;
+  kind: "rechnung" | "storno" | "korrektur";
   status: "draft" | "final";
   listStatus: "entwurf" | "offen" | "teilbezahlt" | "bezahlt" | "ausgebucht" | "ueberfaellig" | "storniert" | "storno" | "korrektur";
   number: string | null;
+  contactId: string | null;
+  customer: string;
+  issueDate: string;
+  dueDate: string;
   net: number;
+  gross: number;
+  paid: number;
+  open: number;
   url: string;
 }
 
 export interface HabenInvoice extends HabenInvoiceSummary {
   correctsId: string | null;
-  lines: Array<{ position: number; net: number }>;
+  serviceFrom: string | null;
+  serviceTo: string | null;
+  intro: string;
+  note: string;
+  priceMode: "netto" | "brutto";
+  currency: string;
+  tax: number;
+  lockedAt: string | null;
+  lines: Array<{
+    position: number;
+    description: string;
+    detail: string;
+    itemNumber: string;
+    quantity: number;
+    unit: string;
+    unitPrice: number;
+    taxRate: number;
+    net: number;
+  }>;
 }
 
 type Page<T> = { data: T[]; total: number };
@@ -65,21 +91,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const listHabenContacts = async () => (await request<Page<HabenContact>>("/kontakte?limit=500")).data;
 export const listHabenArticles = async () => (await request<Page<HabenArticle>>("/artikel?limit=500")).data;
-export const listHabenInvoices = async () => (await request<Page<HabenInvoiceSummary>>("/rechnungen?externalSource=pms&limit=500")).data;
-export const getHabenInvoice = (id: string) => request<HabenInvoice>(`/rechnungen/${encodeURIComponent(id)}`);
+const publicInvoiceUrl = (id: string) => `${env().HABEN_WEB_URL.replace(/\/$/, "")}/rechnungen/${encodeURIComponent(id)}`;
+const withPublicUrl = <T extends HabenInvoiceSummary>(invoice: T): T => ({ ...invoice, url: publicInvoiceUrl(invoice.id) });
+
+export const listHabenInvoices = async () => (await request<Page<HabenInvoiceSummary>>("/rechnungen?externalSource=pms&limit=500")).data.map(withPublicUrl);
+export const getHabenInvoice = async (id: string) => withPublicUrl(await request<HabenInvoice>(`/rechnungen/${encodeURIComponent(id)}`));
 
 export function createHabenContact(input: { name: string; email?: string; strasse?: string; plz?: string; ort?: string; land?: string }) {
   return request<HabenContact>("/kontakte", { method: "POST", body: JSON.stringify(input) });
 }
 
-export function createHabenInvoice(input: {
+export async function createHabenInvoice(input: {
   contactId: string;
   reservationId: string;
   serviceFrom: string;
   serviceTo: string;
   lines: Array<{ description: string; detail: string; itemNumber: string; quantity: number; unit: string; unitPrice: number; taxRate: number; arbeitskosten?: boolean }>;
 }) {
-  return request<HabenInvoice>("/rechnungen", {
+  return withPublicUrl(await request<HabenInvoice>("/rechnungen", {
     method: "POST",
     body: JSON.stringify({
       contactId: input.contactId,
@@ -91,5 +120,5 @@ export function createHabenInvoice(input: {
       priceMode: "brutto",
       lines: input.lines,
     }),
-  });
+  }));
 }

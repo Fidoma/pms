@@ -8,6 +8,7 @@ import {
   createRoom,
   defaultScheduleRange,
   getTourismReport,
+  getPmsInvoice,
   hotelStatistics,
   prefillTourismReport,
   listReservations,
@@ -56,6 +57,11 @@ export const getPmsInvoices = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(() => listPmsInvoices());
 
+export const getPmsInvoiceDetails = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(({ data }) => getPmsInvoice(data.id));
+
 export const getReservationFormOptions = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(() => reservationFormOptions());
@@ -85,8 +91,7 @@ export const createPmsReservationInvoice = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data, context }) => {
-    const invoice = await createReservationInvoice(context.user.id, data.id, today());
-    return { id: invoice.id, url: invoice.url };
+    return createReservationInvoice(context.user.id, data.id, today());
   });
 
 export const getRooms = createServerFn({ method: "GET" })
