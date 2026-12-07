@@ -39,13 +39,56 @@ mit `PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt.
 
 Für Tests im lokalen Netzwerk kann `PMS_BIND_ADDRESS=0.0.0.0` gesetzt werden. Dann
 ist die App über `http://<IP-DES-RECHNERS>:3300` erreichbar; `BETTER_AUTH_URL` muss
-auf dieselbe Netzwerkadresse zeigen.
+auf dieselbe Netzwerkadresse zeigen. Zusätzliche lokale Adressen werden kommasepariert
+in `BETTER_AUTH_TRUSTED_ORIGINS` eingetragen, beispielsweise
+`http://localhost:3300,http://192.168.2.73:3300`.
 
 Beim lokalen Docker-Betrieb verbindet sich PMS über das interne
 `haben-preview_default`-Netz mit der laufenden Haben-Vorschau. Für eine extern
 betriebene Haben-Instanz wird stattdessen deren HTTPS-Adresse in `HABEN_API_URL`
 eingetragen und `HABEN_API_HOST` entfernt. Der abweichende Host-Header ist nur
 für den Hostschutz des lokalen Vite-Entwicklungsservers nötig.
+
+## KI-Rezeption testen
+
+Die interne KI-Rezeption verwendet das OpenAI Agents SDK und die Realtime API.
+Sie ist nur nach der PMS-Anmeldung sichtbar und kann ausschließlich Zimmerverfügbarkeit
+und Preise lesen. Reservierungen, Kontakte und Rechnungen werden nicht verändert.
+
+Diese Werte werden in `.env` konfiguriert:
+
+```dotenv
+OPENAI_API_KEY=sk-...
+OPENAI_REALTIME_MODEL=gpt-realtime-2.1
+OPENAI_REALTIME_VOICE=marin
+```
+
+`OPENAI_API_KEY` bleibt im PMS-Backend. Der Browser erhält für jede Realtime-Sitzung
+nur einen kurzlebigen Schlüssel. Modell und Stimme können ohne Codeänderung
+gewechselt werden.
+
+Nach einer Änderung der Variablen die Anwendung neu bauen und starten:
+
+```sh
+docker compose up --build -d
+```
+
+Danach unter <http://localhost:3300> anmelden und unten rechts **KI-Rezeption** öffnen.
+Der **Textchat** funktioniert auch auf einem Handy über die lokale HTTP-Adresse.
+Für **Sprachchat** den Mikrofonzugriff erlauben. Zum Beispiel:
+
+- „Welche Zimmer sind vom 10. bis 12. Januar 2027 für zwei Personen frei?“
+- „Was kosten drei Übernachtungen ohne Frühstück?“
+
+Im Sprachmodus zeigt das Fenster die erkannten Aussagen und gesprochenen Antworten
+als flüchtigen Gesprächsverlauf an. Die KI antwortet bewusst kurz und führt interne
+Preis- oder Verfügbarkeitsabfragen ohne zusätzliche Ansage aus.
+
+Mikrofonzugriff funktioniert auf `localhost` oder über HTTPS. Ein Aufruf über eine
+ungesicherte HTTP-Adresse im lokalen Netzwerk wird von vielen Browsern blockiert.
+Der Textchat bleibt während der Sitzung nur im Arbeitsspeicher des Browsers und wird
+beim Beenden verworfen. Das PMS speichert weder Audiodateien noch Gesprächsverläufe;
+auch SDK-Tracing ist für diese Sitzungen deaktiviert.
 
 ## Entwicklung
 

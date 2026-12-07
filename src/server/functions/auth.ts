@@ -16,4 +16,4 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
 
 export const getIntegrationConfig = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(() => ({ habenUrl: env().HABEN_WEB_URL }));
+  .handler(() => ({ habenUrl: env().HABEN_WEB_URL, aiReceptionConfigured: Boolean(env().OPENAI_API_KEY) }));

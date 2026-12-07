@@ -1,6 +1,16 @@
 /** Öffentliche Modulgrenze des Property-Management-Systems. */
 export { getPmsInvoice, listPmsInvoices } from "./billing.ts";
 export {
+  availabilityInputSchema,
+  findAvailableRooms,
+  type AvailabilityInput,
+} from "./availability.ts";
+export {
+  findPrices,
+  priceLookupInputSchema,
+  type PriceLookupInput,
+} from "./pricing.ts";
+export {
   createRoom,
   listRooms,
   RoomError,

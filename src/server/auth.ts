@@ -11,6 +11,7 @@ let instance: ReturnType<typeof createAuth> | undefined;
 function createAuth() {
   return betterAuth({
     baseURL: env().BETTER_AUTH_URL,
+    trustedOrigins: [...new Set([env().BETTER_AUTH_URL, ...env().BETTER_AUTH_TRUSTED_ORIGINS])],
     secret: env().BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 12 },

@@ -203,6 +203,37 @@
 .invoice-copy { margin: 0; white-space: pre-wrap; }
 .invoice-note { padding-top: 12px; border-top: 1px solid var(--line); }
 
+.ai-reception { position: fixed; right: 20px; bottom: 20px; z-index: 45; display: grid; justify-items: end; gap: 10px; }
+.ai-reception-trigger { display: inline-flex; align-items: center; gap: 8px; padding: 11px 15px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; background: var(--accent); color: white; box-shadow: 0 8px 26px rgb(0 0 0 / 18%); font: inherit; font-weight: 650; cursor: pointer; }
+.ai-reception-trigger:hover { filter: brightness(1.05); }
+.ai-reception-panel { width: min(400px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 16px 48px rgb(0 0 0 / 22%); }
+.ai-reception-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ai-reception-head strong, .ai-reception-head span { display: block; }
+.ai-reception-head span { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.ai-reception-head .icon-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
+.ai-reception-head .icon-btn:hover { background: var(--surface-strong); color: var(--ink); }
+.ai-reception-state { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; padding: 12px; border-radius: 10px; background: var(--surface-strong); }
+.ai-reception-state > span { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.ai-reception-state.connected > span { background: #22a06b; }
+.ai-reception-state.connecting > span, .ai-reception-state > span.speaking { background: var(--accent); animation: ai-reception-pulse 1.2s ease-in-out infinite; }
+.ai-reception-state.error > span { background: var(--danger); }
+.ai-reception-state p, .ai-reception-error, .ai-reception-privacy { margin: 0; }
+.ai-reception-state p { font-size: 14px; }
+.ai-reception-error { margin-bottom: 12px; color: var(--danger); font-size: 13px; }
+.ai-reception-chat { display: grid; align-content: start; gap: 8px; max-height: min(42dvh, 360px); margin-bottom: 10px; padding: 10px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-strong); }
+.ai-reception-chat-empty { margin: 8px; color: var(--muted); font-size: 13px; line-height: 1.45; text-align: center; }
+.ai-reception-message { justify-self: start; max-width: 88%; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px 10px 10px 2px; background: var(--surface); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-reception-message.user { justify-self: end; border-color: color-mix(in srgb, var(--accent) 25%, var(--line)); border-radius: 10px 10px 2px; background: var(--accent-soft); }
+.ai-reception-message > span { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.ai-reception-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 10px; }
+.ai-reception-chat-form input { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.ai-reception-chat-form input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.ai-reception-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-reception-actions .btn { flex: 1 1 auto; }
+.ai-reception-privacy { margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+@keyframes ai-reception-pulse { 50% { transform: scale(1.35); opacity: .65; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 @media (max-width: 1100px) {
   .form-dialog > .reservation-form .reservation-position-row { grid-template-columns: 1fr 1fr; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
   .form-dialog > .reservation-form .reservation-position-row.head { display: none; }
@@ -211,6 +242,7 @@
 }
 
 @media (max-width: 640px) {
+  .ai-reception { right: 12px; bottom: 12px; }
   .side-dialog { width: 100vw; height: calc(100dvh - 8px); margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; }
   .side-dialog-head, .side-dialog-body { padding: 16px; }
   .detail-list > div { grid-template-columns: 1fr; gap: 4px; }

@@ -1,7 +1,13 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { getRequestHeaders, setResponseStatus } from "@tanstack/react-start/server";
+import { getRequestHeaders, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { auth } from "./auth.ts";
 import { safeMessage } from "./errors.ts";
+
+export const documentNoCacheMiddleware = createMiddleware({ type: "request" }).server(async ({ next }) => {
+  setResponseHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  setResponseHeader("Pragma", "no-cache");
+  return next();
+});
 
 export const authMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
   try {

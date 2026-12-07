@@ -1,8 +1,10 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { documentNoCacheMiddleware } from "../server/middleware.ts";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
+  server: { middleware: [documentNoCacheMiddleware] },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
