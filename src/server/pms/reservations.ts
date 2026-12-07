@@ -1,4 +1,5 @@
 import { grossPrice } from "../../lib/money.ts";
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../actor.ts";
@@ -48,6 +49,7 @@ export async function listReservations() {
     db
       .select({
         id: schema.pmsReservations.id,
+        bookingNumber: schema.pmsReservations.bookingNumber,
         contactId: schema.pmsReservations.contactId,
         invoiceId: schema.pmsReservations.invoiceId,
         invoiceSyncPending: schema.pmsReservations.invoiceSyncPending,
@@ -69,6 +71,7 @@ export async function listReservations() {
         arrivalDate: schema.pmsReservationItems.arrivalDate,
         departureDate: schema.pmsReservationItems.departureDate,
         description: schema.pmsReservationItems.description,
+        canceledAt: schema.pmsReservationItems.canceledAt,
         roomNumber: schema.pmsRooms.number,
         roomName: schema.pmsRooms.name,
       })
@@ -188,20 +191,25 @@ async function translateOverlap<T>(operation: () => Promise<T>): Promise<T> {
 const itemRows = (reservationId: string, items: z.output<typeof reservationItemInputSchema>[]) =>
   items.map((item, index) => ({ ...item, reservationId, position: index + 1 }));
 
-export async function createReservation(actor: string, input: ReservationInput) {
+export async function createReservation(actor: string, input: ReservationInput, options: { aiActionId?: string } = {}) {
   const values = reservationInputSchema.parse(input);
   await validateReferences(values);
   return translateOverlap(() =>
     withActor(actor, async (tx) => {
       const first = values.items[0]!;
+      const id = randomUUID();
       const [row] = await tx
         .insert(schema.pmsReservations)
         .values({
+          id,
+          bookingNumber: `PMS-${id.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
           contactId: values.contactId,
           roomId: first.roomId,
           arrivalDate: first.arrivalDate,
           departureDate: first.departureDate,
           note: first.description,
+          createdByAiActionId: options.aiActionId,
+          lastAiActionId: options.aiActionId,
         })
         .returning();
       await tx.insert(schema.pmsReservationItems).values(itemRows(row!.id, values.items));
@@ -217,7 +225,7 @@ async function editableReservation(id: string) {
   return reservation;
 }
 
-export async function updateReservation(actor: string, id: string, input: ReservationInput) {
+export async function updateReservation(actor: string, id: string, input: ReservationInput, options: { aiActionId?: string } = {}) {
   const existing = await editableReservation(id);
   if (existing.invoiceId) {
     const invoice = await getPmsInvoice(existing.invoiceId);
@@ -241,6 +249,7 @@ export async function updateReservation(actor: string, id: string, input: Reserv
           invoiceSyncPending: Boolean(existing.invoiceId),
           invoiceSyncError: null,
           updatedAt: new Date(),
+          lastAiActionId: options.aiActionId,
         })
         .where(eq(schema.pmsReservations.id, id))
         .returning();
@@ -253,13 +262,13 @@ export async function updateReservation(actor: string, id: string, input: Reserv
   return row;
 }
 
-export async function cancelReservation(actor: string, id: string): Promise<void> {
+export async function cancelReservation(actor: string, id: string, options: { aiActionId?: string } = {}): Promise<void> {
   await editableReservation(id);
   await withActor(actor, async (tx) => {
     const canceledAt = new Date();
     await tx
       .update(schema.pmsReservations)
-      .set({ status: "canceled", canceledAt, updatedAt: canceledAt })
+      .set({ status: "canceled", canceledAt, updatedAt: canceledAt, lastAiActionId: options.aiActionId })
       .where(and(eq(schema.pmsReservations.id, id), eq(schema.pmsReservations.status, "confirmed")));
     await tx.update(schema.pmsReservationItems).set({ canceledAt, updatedAt: canceledAt }).where(eq(schema.pmsReservationItems.reservationId, id));
   });

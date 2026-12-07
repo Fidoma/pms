@@ -1,11 +1,24 @@
 import type { RealtimeSession } from "@openai/agents/realtime";
+import type { RunToolApprovalItem } from "@openai/agents";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { receptionInstructions } from "../../ai-reception/instructions.ts";
 import { createAvailabilityTool } from "../../ai-reception/tools/availability-tool.ts";
 import { createPricingTool } from "../../ai-reception/tools/pricing-tool.ts";
+import { createReservationSearchTool, createReservationTools } from "../../ai-reception/tools/reservation-tools.ts";
 import { errorMessage } from "../../lib/format.ts";
-import { getAiPrices, getAiRoomAvailability, startAiReceptionSession } from "../../server/functions/ai-reception.ts";
+import type { PreparedActionView } from "../../server/ai-reception/actions.ts";
+import {
+  cancelAiReceptionAction,
+  confirmAiReceptionAction,
+  getAiPrices,
+  getAiRoomAvailability,
+  prepareAiCancellationAction,
+  prepareAiChangeAction,
+  prepareAiReservationAction,
+  searchAiReservationAction,
+  startAiReceptionSession,
+} from "../../server/functions/ai-reception.ts";
 import { Icon } from "../Icon.tsx";
 import { aiChatMessages, type AiChatMessage } from "./ai-reception-chat.ts";
 
@@ -30,7 +43,14 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const startSession = useServerFn(startAiReceptionSession);
   const loadAvailability = useServerFn(getAiRoomAvailability);
   const loadPrices = useServerFn(getAiPrices);
+  const prepareReservation = useServerFn(prepareAiReservationAction);
+  const searchReservation = useServerFn(searchAiReservationAction);
+  const prepareChange = useServerFn(prepareAiChangeAction);
+  const prepareCancellation = useServerFn(prepareAiCancellationAction);
+  const confirmAction = useServerFn(confirmAiReceptionAction);
+  const cancelAction = useServerFn(cancelAiReceptionAction);
   const sessionRef = useRef<RealtimeSession | null>(null);
+  const preparedActionRef = useRef<PreparedActionView | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const microphoneTimeoutRef = useRef<number | null>(null);
   const sessionTimeoutRef = useRef<number | null>(null);
@@ -44,6 +64,15 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [activity, setActivity] = useState("Bereit für Text- oder Sprachchat.");
   const [error, setError] = useState<string | null>(null);
+  const [writeMode, setWriteMode] = useState<"disabled" | "test">("disabled");
+  const [preparedAction, setPreparedActionState] = useState<PreparedActionView | null>(null);
+  const [pendingApproval, setPendingApproval] = useState<RunToolApprovalItem | null>(null);
+
+  function setPreparedAction(action: PreparedActionView | null) {
+    preparedActionRef.current = action;
+    setPreparedActionState(action);
+    if (!action) setPendingApproval(null);
+  }
 
   function clearMicrophoneTimeout() {
     if (microphoneTimeoutRef.current !== null) {
@@ -78,6 +107,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     setMuted(true);
     setSpeaking(false);
     setBusy(false);
+    setPendingApproval(null);
     setActivity("Sitzung nach 10 Minuten ohne Aktivität automatisch beendet.");
   }
 
@@ -127,6 +157,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     setBusy(false);
     setInput("");
     setMessages([]);
+    setPreparedAction(null);
     setActivity("Sitzung beendet; der lokale Chatverlauf wurde verworfen.");
   }
 
@@ -154,11 +185,24 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
       const { RealtimeAgent, RealtimeSession, tool } = await import("@openai/agents/realtime");
       const availabilityTool = createAvailabilityTool({ tool, loadAvailability, reportError: setError });
       const priceTool = createPricingTool({ tool, loadPrices, reportError: setError });
+      setWriteMode(credential.writeMode);
+      const reservationTools = credential.writeMode === "test"
+        ? createReservationTools({
+            tool,
+            prepareReservation,
+            searchReservation,
+            prepareChange,
+            prepareCancellation,
+            confirmAction,
+            reportAction: setPreparedAction,
+            reportError: setError,
+          })
+        : [createReservationSearchTool({ tool, searchReservation, reportError: setError })];
       const agent = new RealtimeAgent({
         name: "PMS KI-Rezeption",
         voice: credential.voice,
-        instructions: receptionInstructions(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date())),
-        tools: [availabilityTool, priceTool],
+        instructions: receptionInstructions(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()), credential.writeMode === "test"),
+        tools: [availabilityTool, priceTool, ...reservationTools],
       });
       const session = new RealtimeSession(agent, {
         model: credential.model,
@@ -186,6 +230,22 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
       });
       sessionRef.current = session;
       session.on("history_updated", (history) => setMessages(aiChatMessages(history)));
+      session.on("tool_approval_requested", (_context, _agent, request) => {
+        const action = preparedActionRef.current;
+        let matches = false;
+        try {
+          const parameters = JSON.parse(request.approvalItem.arguments ?? "{}") as { actionId?: string; payloadHash?: string };
+          matches = Boolean(action && parameters.actionId === action.actionId && parameters.payloadHash === action.payloadHash);
+        } catch {
+          matches = false;
+        }
+        if (!matches) {
+          void session.reject(request.approvalItem, { message: "Die Freigabe passt nicht zum sichtbaren Buchungsvorschlag." });
+          return;
+        }
+        setPendingApproval(request.approvalItem);
+        setActivity("Verbindliche Freigabe erforderlich.");
+      });
       session.on("transport_event", (event) => {
         if (event.type === "input_audio_buffer.speech_started") {
           clearMicrophoneTimeout();
@@ -274,6 +334,48 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     setActivity(next ? "Mikrofon stummgeschaltet." : "Mikrofon aktiv – ich höre zu.");
   }
 
+  async function approvePreparedAction() {
+    const action = preparedActionRef.current;
+    if (!action || busy) return;
+    setBusy(true);
+    setError(null);
+    setActivity("Buchungsaktion wird sicher bestätigt …");
+    try {
+      if (pendingApproval && sessionRef.current) {
+        await sessionRef.current.approve(pendingApproval);
+        setPendingApproval(null);
+      } else {
+        const result = await confirmAction({ data: { actionId: action.actionId, payloadHash: action.payloadHash } });
+        setPreparedAction(null);
+        setActivity(result.message);
+        sessionRef.current?.sendMessage(`Die serverseitige Buchungsaktion wurde ausgeführt: ${result.message}`);
+      }
+    } catch (cause) {
+      setError(`Buchungsaktion fehlgeschlagen: ${errorMessage(cause)}`);
+      setActivity("Buchungsaktion wurde nicht ausgeführt.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rejectPreparedAction() {
+    const action = preparedActionRef.current;
+    if (!action || busy) return;
+    setBusy(true);
+    try {
+      if (pendingApproval && sessionRef.current) {
+        await sessionRef.current.reject(pendingApproval, { message: "Der Benutzer hat den Vorschlag abgebrochen." });
+      }
+      await cancelAction({ data: { actionId: action.actionId } });
+      setPreparedAction(null);
+      setActivity("Buchungsvorschlag abgebrochen; es wurde nichts gespeichert.");
+    } catch (cause) {
+      setError(`Vorschlag konnte nicht abgebrochen werden: ${errorMessage(cause)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <aside className={`ai-reception${open ? " open" : ""}`} aria-label="KI-Rezeption">
       {open && (
@@ -281,7 +383,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
           <div className="ai-reception-head">
             <div>
               <strong>KI-Rezeption</strong>
-              <span>Text oder Sprache · nur Verfügbarkeit und Preise</span>
+              <span>Text oder Sprache · {writeMode === "test" ? "Reservierungen im Testmodus" : "nur Verfügbarkeit und Preise"}</span>
             </div>
             <button type="button" className="icon-btn" aria-label="KI-Rezeption schließen" onClick={closePanel}>×</button>
           </div>
@@ -305,6 +407,29 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
                     {message.text}
                   </p>
                 ))}
+                {preparedAction && (
+                  <section className={`ai-reception-confirmation ${preparedAction.kind}`} aria-label="Buchungsvorschlag">
+                    <header>
+                      <strong>{preparedAction.kind === "reservation_create" ? "Reservierung bestätigen" : preparedAction.kind === "reservation_update" ? "Änderung bestätigen" : "Stornierung bestätigen"}</strong>
+                      <span>Testmodus · läuft um {new Date(preparedAction.expiresAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} ab</span>
+                    </header>
+                    <dl>
+                      <div><dt>Gast</dt><dd>{preparedAction.guestName}</dd></div>
+                      {preparedAction.bookingNumber && <div><dt>Buchung</dt><dd>{preparedAction.bookingNumber}</dd></div>}
+                      <div><dt>Aufenthalt</dt><dd>{preparedAction.arrivalDate} – {preparedAction.departureDate}</dd></div>
+                      <div><dt>Zimmer</dt><dd>{preparedAction.roomNumber} · {preparedAction.roomName}</dd></div>
+                      <div><dt>Gäste</dt><dd>{preparedAction.guests}</dd></div>
+                      <div><dt>Gesamtpreis</dt><dd>{preparedAction.total}</dd></div>
+                    </dl>
+                    {preparedAction.changes.length > 0 && <ul>{preparedAction.changes.map((change) => <li key={change}>{change}</li>)}</ul>}
+                    {preparedAction.consequence && <p>{preparedAction.consequence}</p>}
+                    {pendingApproval && <p className="ai-reception-approval-note">Die KI hat die Aktion angefordert. Erst Ihre Freigabe führt sie aus.</p>}
+                    <div className="ai-reception-confirmation-actions">
+                      <button type="button" className="btn" disabled={busy} onClick={() => void approvePreparedAction()}>Bestätigen</button>
+                      <button type="button" className="btn secondary" disabled={busy} onClick={() => void rejectPreparedAction()}>Abbrechen</button>
+                    </div>
+                  </section>
+                )}
                 <div ref={messagesEndRef} />
               </div>
               <form className="ai-reception-chat-form" onSubmit={sendText}>
@@ -343,7 +468,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
               <button type="button" className="btn secondary" onClick={stop}>Sitzung beenden</button>
             )}
           </div>
-          <p className="ai-reception-privacy">Audio und Chat werden nicht im PMS gespeichert. Das Mikrofon schaltet sich nach einer Spracheingabe, nach 30 Sekunden Stille oder beim Tabwechsel automatisch aus. Die Sitzung endet nach 10 Minuten ohne Aktivität. Buchungen sind nicht möglich.</p>
+          <p className="ai-reception-privacy">Audio und Chat werden nicht im PMS gespeichert. Das Mikrofon schaltet sich nach einer Spracheingabe, nach 30 Sekunden Stille oder beim Tabwechsel automatisch aus. {writeMode === "test" ? "Schreibvorgänge benötigen die sichtbare Bestätigungskarte und verwenden ausschließlich Testdaten." : "Buchungen sind deaktiviert."}</p>
         </div>
       )}
       <button type="button" className="ai-reception-trigger" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

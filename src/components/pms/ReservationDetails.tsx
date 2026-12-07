@@ -46,6 +46,10 @@ export function ReservationDetails({
       </div>
       <dl className="detail-list">
         <div>
+          <dt>Buchungsnummer</dt>
+          <dd>{reservation.bookingNumber}</dd>
+        </div>
+        <div>
           <dt>Gast</dt>
           <dd>{reservation.contactName}</dd>
         </div>

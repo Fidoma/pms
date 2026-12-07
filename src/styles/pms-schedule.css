@@ -236,6 +236,19 @@
 .ai-reception-message { justify-self: start; max-width: 88%; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px 10px 10px 2px; background: var(--surface); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-reception-message.user { justify-self: end; border-color: color-mix(in srgb, var(--accent) 25%, var(--line)); border-radius: 10px 10px 2px; background: var(--accent-soft); }
 .ai-reception-message > span { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.ai-reception-confirmation { display: grid; gap: 10px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px; background: var(--surface); }
+.ai-reception-confirmation.reservation_cancel { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.ai-reception-confirmation header { display: flex; flex-direction: column; gap: 2px; }
+.ai-reception-confirmation header span { color: var(--muted); font-size: 11px; }
+.ai-reception-confirmation dl { display: grid; gap: 5px; margin: 0; font-size: 12px; }
+.ai-reception-confirmation dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.ai-reception-confirmation dt { color: var(--muted); }
+.ai-reception-confirmation dd { margin: 0; text-align: right; font-weight: 600; }
+.ai-reception-confirmation ul { margin: 0; padding-left: 18px; font-size: 12px; }
+.ai-reception-confirmation p { margin: 0; font-size: 12px; line-height: 1.4; }
+.ai-reception-approval-note { padding: 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-ink); }
+.ai-reception-confirmation-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ai-reception-confirmation-actions .btn { justify-content: center; }
 .ai-reception-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px; gap: 6px; margin-bottom: 10px; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .ai-reception-chat-form input { min-width: 0; padding: 7px 8px; border: 0; background: transparent; color: var(--ink); font: inherit; }
 .ai-reception-chat-form input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent); }

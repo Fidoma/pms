@@ -25,6 +25,7 @@ const schema = z.object({
     .transform((value) => value || undefined),
   OPENAI_REALTIME_MODEL: z.string().trim().min(1).default("gpt-realtime-2.1"),
   OPENAI_REALTIME_VOICE: z.string().trim().min(1).default("marin"),
+  AI_RECEPTION_WRITE_MODE: z.enum(["disabled", "test"]).default("disabled"),
 });
 
 let cached: z.output<typeof schema> | undefined;

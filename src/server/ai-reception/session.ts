@@ -39,5 +39,6 @@ export async function createRealtimeClientSecret(userId: string) {
     expiresAt: secret.expires_at,
     model: configuration.OPENAI_REALTIME_MODEL,
     voice: configuration.OPENAI_REALTIME_VOICE,
+    writeMode: configuration.AI_RECEPTION_WRITE_MODE,
   };
 }

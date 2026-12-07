@@ -16,6 +16,9 @@ function createAuth() {
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 12 },
     rateLimit: { enabled: true, window: 60, max: 20 },
+    // Cookies are not scoped by port. Keep the PMS session separate when Haben
+    // and PMS are exposed on the same host through different HTTPS ports.
+    advanced: { cookiePrefix: "pms" },
     plugins: [tanstackStartCookies()],
     hooks: {
       before: createAuthMiddleware(async (context) => {
