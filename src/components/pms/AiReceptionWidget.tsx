@@ -1,7 +1,9 @@
 import type { RealtimeSession } from "@openai/agents/realtime";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { z } from "zod";
+import { receptionInstructions } from "../../ai-reception/instructions.ts";
+import { createAvailabilityTool } from "../../ai-reception/tools/availability-tool.ts";
+import { createPricingTool } from "../../ai-reception/tools/pricing-tool.ts";
 import { errorMessage } from "../../lib/format.ts";
 import { getAiPrices, getAiRoomAvailability, startAiReceptionSession } from "../../server/functions/ai-reception.ts";
 import { aiChatMessages, type AiChatMessage } from "./ai-reception-chat.ts";
@@ -20,16 +22,6 @@ function realtimeErrorMessage(value: unknown): string {
   }
   return "Die Realtime-Verbindung hat einen unbekannten Fehler gemeldet.";
 }
-
-const instructions = `Du bist die interne KI-Rezeption eines kleinen Hotels. Sprich natürlich, freundlich und professionell auf Deutsch.
-Antworte normalerweise mit einem einzigen kurzen Satz, höchstens mit zwei kurzen Sätzen. Vermeide Einleitungen, Höflichkeitsfloskeln, Wiederholungen und Zusammenfassungen.
-Kündige Werkzeugabfragen nicht an. Sage also nicht „Ich schaue nach“ oder Ähnliches, sondern führe die Abfrage still aus und nenne direkt das Ergebnis.
-Wenn Angaben fehlen, stelle genau eine kurze Rückfrage auf einmal. Verwende keine Listen, außer wenn mehrere verfügbare Zimmer oder Preise übersichtlich genannt werden müssen.
-Du darfst ausschließlich Zimmerverfügbarkeiten und Preise nennen. Verwende dafür immer die bereitgestellten Werkzeuge und erfinde niemals Verfügbarkeit oder Preise.
-Frage bei Verfügbarkeit nach Anreise, Abreise und Gästezahl, falls Angaben fehlen. Verwende Datumswerte im Format JJJJ-MM-TT.
-Für eine Preisabfrage verwende bei einer einzelnen Übernachtung nights=1. Frage nach der Anzahl, wenn sie für die Antwort wichtig ist.
-Du kannst keine Reservierung anlegen, ändern oder stornieren. Behaupte niemals, eine Buchung vorgenommen zu haben.
-Nenne nur die vom Werkzeug gelieferten Zimmer- und Angebotsdaten. Frage nicht nach Namen, E-Mail, Telefonnummer oder anderen personenbezogenen Daten.`;
 
 export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const startSession = useServerFn(startAiReceptionSession);
@@ -90,47 +82,12 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     try {
       const credential = await startSession();
       const { RealtimeAgent, RealtimeSession, tool } = await import("@openai/agents/realtime");
-      const availabilityTool = tool({
-        name: "zimmerverfuegbarkeit_pruefen",
-        description: "Prüft die echte Zimmerverfügbarkeit im PMS für einen Zeitraum und eine Gästezahl. Gibt keine Gast- oder Reservierungsdaten aus.",
-        parameters: z.object({
-          arrivalDate: z.string().describe("Anreise im Format JJJJ-MM-TT"),
-          departureDate: z.string().describe("Abreise im Format JJJJ-MM-TT"),
-          guests: z.number().int().min(1).max(100).describe("Anzahl der Gäste"),
-        }),
-        execute: async (toolInput) => {
-          try {
-            const result = await loadAvailability({ data: toolInput });
-            setError(null);
-            return JSON.stringify(result);
-          } catch (cause) {
-            setError(`Zimmerverfügbarkeit konnte nicht gelesen werden: ${errorMessage(cause)}`);
-            return JSON.stringify({ error: "Die PMS-Zimmerverfügbarkeit konnte technisch nicht gelesen werden. Bitte später erneut versuchen." });
-          }
-        },
-      });
-      const priceTool = tool({
-        name: "preise_ermitteln",
-        description: "Liest echte Bruttopreise aus den aktiven Haben-Artikeln. Ohne Suchbegriff wird bevorzugt der PMS-Standardartikel verwendet.",
-        parameters: z.object({
-          searchTerm: z.string().max(100).nullable().describe("Artikel oder Leistung, beispielsweise Übernachtung; null für den Standardartikel"),
-          nights: z.number().int().min(1).max(366).describe("Anzahl der zu berechnenden Übernachtungen oder Einheiten"),
-        }),
-        execute: async (toolInput) => {
-          try {
-            const result = await loadPrices({ data: toolInput });
-            setError(null);
-            return JSON.stringify(result);
-          } catch (cause) {
-            setError(`Preise konnten nicht gelesen werden: ${errorMessage(cause)}`);
-            return JSON.stringify({ error: "Die PMS-Preise konnten technisch nicht gelesen werden. Bitte später erneut versuchen." });
-          }
-        },
-      });
+      const availabilityTool = createAvailabilityTool({ tool, loadAvailability, reportError: setError });
+      const priceTool = createPricingTool({ tool, loadPrices, reportError: setError });
       const agent = new RealtimeAgent({
         name: "PMS KI-Rezeption",
         voice: credential.voice,
-        instructions,
+        instructions: receptionInstructions,
         tools: [availabilityTool, priceTool],
       });
       const session = new RealtimeSession(agent, {
