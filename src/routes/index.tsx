@@ -16,7 +16,6 @@ import { RoomForm } from "../components/pms/RoomForm.tsx";
 import { ScheduleToolbar, reservationReference } from "../components/pms/ScheduleToolbar.tsx";
 import { SideDialog } from "../components/pms/SideDialog.tsx";
 import { TourismStatistics } from "../components/pms/TourismStatistics.tsx";
-import { AiReceptionWidget } from "../components/pms/AiReceptionWidget.tsx";
 import { errorMessage } from "../lib/format.ts";
 import type { Notice } from "../lib/use-action.ts";
 import {
@@ -190,7 +189,6 @@ function SchedulePage() {
         }}
       />
       <NoticeBanner notice={notice} />
-      <AiReceptionWidget configured={integration.aiReceptionConfigured} />
       {schedule.rooms.length === 0 ? (
         <section className="card schedule-empty">
           <h2>Noch keine Zimmer</h2>

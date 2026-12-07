@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -98,39 +98,12 @@ export const pmsReservations = pgTable("pms_reservations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   canceledAt: timestamp("canceled_at", { withTimezone: true }),
-  createdByAiActionId: uuid("created_by_ai_action_id"),
-  lastAiActionId: uuid("last_ai_action_id"),
 }, (table) => [
   uniqueIndex("pms_reservations_booking_number_unique").on(table.bookingNumber),
-  uniqueIndex("pms_reservations_created_by_ai_action_unique").on(table.createdByAiActionId),
   index("pms_reservations_room_period").on(table.roomId, table.arrivalDate, table.departureDate),
   index("pms_reservations_contact").on(table.contactId),
   check("pms_reservations_period", sql`${table.departureDate} > ${table.arrivalDate}`),
   check("pms_reservations_status", sql`${table.status} in ('confirmed', 'canceled')`),
-]);
-
-export const aiReceptionActions = pgTable("ai_reception_actions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  ownerUserId: text("owner_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["reservation_create", "reservation_update", "reservation_cancel"] }).notNull(),
-  status: text("status", { enum: ["pending", "executing", "completed", "canceled", "expired", "invalidated", "failed"] })
-    .notNull()
-    .default("pending"),
-  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-  payloadHash: text("payload_hash").notNull(),
-  reservationId: uuid("reservation_id").references(() => pmsReservations.id),
-  result: jsonb("result").$type<Record<string, unknown>>(),
-  errorCode: text("error_code"),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
-  completedAt: timestamp("completed_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [
-  index("ai_reception_actions_owner_status").on(table.ownerUserId, table.status),
-  index("ai_reception_actions_expires_at").on(table.expiresAt),
-  check("ai_reception_actions_status", sql`${table.status} in ('pending', 'executing', 'completed', 'canceled', 'expired', 'invalidated', 'failed')`),
-  check("ai_reception_actions_payload_hash_length", sql`char_length(${table.payloadHash}) = 64`),
 ]);
 
 export const pmsReservationItems = pgTable("pms_reservation_items", {

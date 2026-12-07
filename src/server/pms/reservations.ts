@@ -191,7 +191,7 @@ async function translateOverlap<T>(operation: () => Promise<T>): Promise<T> {
 const itemRows = (reservationId: string, items: z.output<typeof reservationItemInputSchema>[]) =>
   items.map((item, index) => ({ ...item, reservationId, position: index + 1 }));
 
-export async function createReservation(actor: string, input: ReservationInput, options: { aiActionId?: string } = {}) {
+export async function createReservation(actor: string, input: ReservationInput) {
   const values = reservationInputSchema.parse(input);
   await validateReferences(values);
   return translateOverlap(() =>
@@ -208,8 +208,6 @@ export async function createReservation(actor: string, input: ReservationInput, 
           arrivalDate: first.arrivalDate,
           departureDate: first.departureDate,
           note: first.description,
-          createdByAiActionId: options.aiActionId,
-          lastAiActionId: options.aiActionId,
         })
         .returning();
       await tx.insert(schema.pmsReservationItems).values(itemRows(row!.id, values.items));
@@ -225,7 +223,7 @@ async function editableReservation(id: string) {
   return reservation;
 }
 
-export async function updateReservation(actor: string, id: string, input: ReservationInput, options: { aiActionId?: string } = {}) {
+export async function updateReservation(actor: string, id: string, input: ReservationInput) {
   const existing = await editableReservation(id);
   if (existing.invoiceId) {
     const invoice = await getPmsInvoice(existing.invoiceId);
@@ -249,7 +247,6 @@ export async function updateReservation(actor: string, id: string, input: Reserv
           invoiceSyncPending: Boolean(existing.invoiceId),
           invoiceSyncError: null,
           updatedAt: new Date(),
-          lastAiActionId: options.aiActionId,
         })
         .where(eq(schema.pmsReservations.id, id))
         .returning();
@@ -262,13 +259,13 @@ export async function updateReservation(actor: string, id: string, input: Reserv
   return row;
 }
 
-export async function cancelReservation(actor: string, id: string, options: { aiActionId?: string } = {}): Promise<void> {
+export async function cancelReservation(actor: string, id: string): Promise<void> {
   await editableReservation(id);
   await withActor(actor, async (tx) => {
     const canceledAt = new Date();
     await tx
       .update(schema.pmsReservations)
-      .set({ status: "canceled", canceledAt, updatedAt: canceledAt, lastAiActionId: options.aiActionId })
+      .set({ status: "canceled", canceledAt, updatedAt: canceledAt })
       .where(and(eq(schema.pmsReservations.id, id), eq(schema.pmsReservations.status, "confirmed")));
     await tx.update(schema.pmsReservationItems).set({ canceledAt, updatedAt: canceledAt }).where(eq(schema.pmsReservationItems.reservationId, id));
   });
