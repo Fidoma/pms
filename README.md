@@ -48,7 +48,8 @@ in `BETTER_AUTH_TRUSTED_ORIGINS` eingetragen, beispielsweise
 `http://localhost:3300,http://192.168.2.73:3300`.
 
 Beim lokalen Docker-Betrieb verbindet sich PMS über das interne
-`haben-preview_default`-Netz mit der laufenden Haben-Vorschau. Für eine extern
+`haben-preview_default`-Netz mit der laufenden Haben-Vorschau. Ein abweichendes
+gemeinsames Docker-Netz wird mit `HABEN_DOCKER_NETWORK` angegeben. Für eine extern
 betriebene Haben-Instanz wird stattdessen deren HTTPS-Adresse in `HABEN_API_URL`
 eingetragen und `HABEN_API_HOST` entfernt. Der abweichende Host-Header ist nur
 für den Hostschutz des lokalen Vite-Entwicklungsservers nötig.

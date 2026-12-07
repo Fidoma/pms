@@ -43,8 +43,10 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
-      - default
-      - haben-api
+      default:
+      haben-api:
+        aliases:
+          - pms-app
     ports:
       - "${PMS_BIND_ADDRESS:-127.0.0.1}:${PMS_PORT:-3300}:3000"
 
@@ -54,4 +56,4 @@ volumes:
 networks:
   haben-api:
     external: true
-    name: haben-preview_default
+    name: ${HABEN_DOCKER_NETWORK:-haben-preview_default}
