@@ -11,6 +11,9 @@ import { aiChatMessages, type AiChatMessage } from "./ai-reception-chat.ts";
 
 type ConnectionState = "idle" | "connecting" | "connected" | "error";
 
+const MICROPHONE_IDLE_TIMEOUT_MS = 30_000;
+const SESSION_IDLE_TIMEOUT_MS = 10 * 60_000;
+
 function realtimeErrorMessage(value: unknown): string {
   let current = value;
   for (let depth = 0; depth < 4; depth += 1) {
@@ -29,6 +32,8 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const loadPrices = useServerFn(getAiPrices);
   const sessionRef = useRef<RealtimeSession | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const microphoneTimeoutRef = useRef<number | null>(null);
+  const sessionTimeoutRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ConnectionState>("idle");
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -40,12 +45,79 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const [activity, setActivity] = useState("Bereit für Text- oder Sprachchat.");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => () => sessionRef.current?.close(), []);
+  function clearMicrophoneTimeout() {
+    if (microphoneTimeoutRef.current !== null) {
+      window.clearTimeout(microphoneTimeoutRef.current);
+      microphoneTimeoutRef.current = null;
+    }
+  }
+
+  function clearSessionTimeout() {
+    if (sessionTimeoutRef.current !== null) {
+      window.clearTimeout(sessionTimeoutRef.current);
+      sessionTimeoutRef.current = null;
+    }
+  }
+
+  function muteMicrophone(reason: string) {
+    clearMicrophoneTimeout();
+    const session = sessionRef.current;
+    if (!session || session.muted !== false) return;
+    session.mute(true);
+    setMuted(true);
+    setActivity(reason);
+  }
+
+  function endInactiveSession() {
+    clearMicrophoneTimeout();
+    clearSessionTimeout();
+    sessionRef.current?.close();
+    sessionRef.current = null;
+    setState("idle");
+    setVoiceEnabled(false);
+    setMuted(true);
+    setSpeaking(false);
+    setBusy(false);
+    setActivity("Sitzung nach 10 Minuten ohne Aktivität automatisch beendet.");
+  }
+
+  function refreshSessionTimeout() {
+    clearSessionTimeout();
+    sessionTimeoutRef.current = window.setTimeout(endInactiveSession, SESSION_IDLE_TIMEOUT_MS);
+  }
+
+  function armMicrophoneTimeout() {
+    clearMicrophoneTimeout();
+    microphoneTimeoutRef.current = window.setTimeout(() => {
+      muteMicrophone("Mikrofon nach 30 Sekunden ohne Sprache automatisch ausgeschaltet.");
+    }, MICROPHONE_IDLE_TIMEOUT_MS);
+  }
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) muteMicrophone("Mikrofon beim Verlassen des Tabs automatisch ausgeschaltet.");
+    };
+    const handlePageHide = () => {
+      clearMicrophoneTimeout();
+      clearSessionTimeout();
+      sessionRef.current?.close();
+      sessionRef.current = null;
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", handlePageHide);
+      handlePageHide();
+    };
+  }, []);
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: "nearest" });
   }, [messages]);
 
   function stop() {
+    clearMicrophoneTimeout();
+    clearSessionTimeout();
     sessionRef.current?.close();
     sessionRef.current = null;
     setState("idle");
@@ -114,8 +186,23 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
       });
       sessionRef.current = session;
       session.on("history_updated", (history) => setMessages(aiChatMessages(history)));
-      session.on("agent_start", () => setBusy(true));
+      session.on("transport_event", (event) => {
+        if (event.type === "input_audio_buffer.speech_started") {
+          clearMicrophoneTimeout();
+          refreshSessionTimeout();
+        }
+        if (event.type === "input_audio_buffer.speech_stopped") {
+          session.mute(true);
+          setMuted(true);
+          setActivity("Spracheingabe erkannt – Mikrofon automatisch ausgeschaltet.");
+        }
+      });
+      session.on("agent_start", () => {
+        refreshSessionTimeout();
+        setBusy(true);
+      });
       session.on("agent_end", () => {
+        refreshSessionTimeout();
         setBusy(false);
         setActivity(canUseVoice && !session.muted ? "Mikrofon aktiv – ich höre zu." : "Bereit für Ihre nächste Nachricht.");
       });
@@ -137,8 +224,11 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
       await session.connect({ apiKey: credential.clientSecret, model: credential.model });
       if (canUseVoice) session.mute(true);
       setState("connected");
+      refreshSessionTimeout();
       setActivity(canUseVoice ? "Verbunden – schreiben oder Mikrofon aktivieren." : "Textchat verbunden; Sprache benötigt localhost oder HTTPS.");
     } catch (cause) {
+      clearMicrophoneTimeout();
+      clearSessionTimeout();
       sessionRef.current?.close();
       sessionRef.current = null;
       if (canUseVoice) {
@@ -160,6 +250,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     if (!text || state !== "connected" || busy) return;
     try {
       sessionRef.current?.sendMessage(text);
+      refreshSessionTimeout();
       setInput("");
       setBusy(true);
       setError(null);
@@ -175,6 +266,11 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     const next = !muted;
     sessionRef.current?.mute(next);
     setMuted(next);
+    if (next) clearMicrophoneTimeout();
+    else {
+      armMicrophoneTimeout();
+      refreshSessionTimeout();
+    }
     setActivity(next ? "Mikrofon stummgeschaltet." : "Mikrofon aktiv – ich höre zu.");
   }
 
@@ -247,7 +343,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
               <button type="button" className="btn secondary" onClick={stop}>Sitzung beenden</button>
             )}
           </div>
-          <p className="ai-reception-privacy">Audio und Chat werden nicht im PMS gespeichert. Der Chatverlauf wird beim Beenden verworfen. Buchungen sind nicht möglich.</p>
+          <p className="ai-reception-privacy">Audio und Chat werden nicht im PMS gespeichert. Das Mikrofon schaltet sich nach einer Spracheingabe, nach 30 Sekunden Stille oder beim Tabwechsel automatisch aus. Die Sitzung endet nach 10 Minuten ohne Aktivität. Buchungen sind nicht möglich.</p>
         </div>
       )}
       <button type="button" className="ai-reception-trigger" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

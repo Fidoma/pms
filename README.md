@@ -80,7 +80,10 @@ docker compose up --build -d
 Danach unter <http://localhost:3300> anmelden und unten rechts **KI-Rezeption** öffnen.
 Text und Sprache verwenden dasselbe Chatfenster und denselben flüchtigen Verlauf.
 Zum Sprechen das Mikrofonsymbol neben der Texteingabe aktivieren und den
-Mikrofonzugriff erlauben. Zum Beispiel:
+Mikrofonzugriff erlauben. Das Mikrofon gilt jeweils für eine Spracheingabe und
+wird danach automatisch ausgeschaltet. Es wird ebenfalls nach 30 Sekunden ohne
+erkannte Sprache oder beim Wechsel in einen anderen Tab ausgeschaltet. Eine
+Sitzung ohne Aktivität wird nach 10 Minuten vollständig beendet. Zum Beispiel:
 
 - „Welche Zimmer sind vom 10. bis 12. Januar 2027 für zwei Personen frei?“
 - „Was kosten drei Übernachtungen für zwei Personen?“
