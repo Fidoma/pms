@@ -74,7 +74,8 @@ export function ReservationDetails({
               {item.roomName ? ` · ${item.roomName}` : ""}
             </strong>
             <span>
-              {formatDate(item.arrivalDate)} – {formatDate(item.departureDate)} · {nights(item.arrivalDate, item.departureDate)} Nächte
+              {item.occupancy} {item.occupancy === 1 ? "Person" : "Personen"} · {formatDate(item.arrivalDate)} – {formatDate(item.departureDate)} ·{" "}
+              {nights(item.arrivalDate, item.departureDate)} Nächte
             </span>
             {item.articleDescription && (
               <span>

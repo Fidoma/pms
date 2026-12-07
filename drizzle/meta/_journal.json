@@ -22,6 +22,13 @@
       "when": 1796586384731,
       "tag": "0002_aberrant_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796634047391,
+      "tag": "0003_bumpy_nick_fury",
+      "breakpoints": true
     }
   ]
 }

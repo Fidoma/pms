@@ -6,10 +6,10 @@ import { createAvailabilityTool } from "../../ai-reception/tools/availability-to
 import { createPricingTool } from "../../ai-reception/tools/pricing-tool.ts";
 import { errorMessage } from "../../lib/format.ts";
 import { getAiPrices, getAiRoomAvailability, startAiReceptionSession } from "../../server/functions/ai-reception.ts";
+import { Icon } from "../Icon.tsx";
 import { aiChatMessages, type AiChatMessage } from "./ai-reception-chat.ts";
 
 type ConnectionState = "idle" | "connecting" | "connected" | "error";
-type SessionMode = "chat" | "voice";
 
 function realtimeErrorMessage(value: unknown): string {
   let current = value;
@@ -31,8 +31,8 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ConnectionState>("idle");
-  const [mode, setMode] = useState<SessionMode | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
@@ -49,8 +49,8 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     sessionRef.current?.close();
     sessionRef.current = null;
     setState("idle");
-    setMode(null);
-    setMuted(false);
+    setVoiceEnabled(false);
+    setMuted(true);
     setSpeaking(false);
     setBusy(false);
     setInput("");
@@ -63,22 +63,20 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
     setOpen(false);
   }
 
-  async function start(nextMode: SessionMode) {
+  async function start(forceText = false) {
     if (!configured) {
       setError("Bitte zuerst OPENAI_API_KEY konfigurieren.");
       return;
     }
-    if (nextMode === "voice" && !navigator.mediaDevices?.getUserMedia) {
-      setError("Sprachchat benötigt localhost oder HTTPS. Der Textchat funktioniert auch hier.");
-      return;
-    }
+    const canUseVoice = !forceText && typeof window !== "undefined" && window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
     sessionRef.current?.close();
     sessionRef.current = null;
     setState("connecting");
-    setMode(nextMode);
+    setVoiceEnabled(canUseVoice);
+    setMuted(true);
     setMessages([]);
     setError(null);
-    setActivity(nextMode === "chat" ? "Sicherer Textchat wird aufgebaut …" : "Sichere Sprachsitzung wird aufgebaut …");
+    setActivity("Sicherer Chat wird aufgebaut …");
     try {
       const credential = await startSession();
       const { RealtimeAgent, RealtimeSession, tool } = await import("@openai/agents/realtime");
@@ -87,42 +85,42 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
       const agent = new RealtimeAgent({
         name: "PMS KI-Rezeption",
         voice: credential.voice,
-        instructions: receptionInstructions,
+        instructions: receptionInstructions(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date())),
         tools: [availabilityTool, priceTool],
       });
       const session = new RealtimeSession(agent, {
         model: credential.model,
-        transport: nextMode === "chat" ? "websocket" : "webrtc",
+        transport: canUseVoice ? "webrtc" : "websocket",
         historyStoreAudio: false,
         tracingDisabled: true,
         config:
-          nextMode === "chat"
-            ? { outputModalities: ["text"] }
-            : {
+          canUseVoice
+            ? {
                 outputModalities: ["audio"],
+                reasoning: { effort: "low" },
                 audio: {
                   input: {
                     noiseReduction: { type: "near_field" },
                     transcription: {
-                      model: "gpt-4o-mini-transcribe",
+                      model: "gpt-4o-transcribe",
                       language: "de",
-                      prompt: "Hotelrezeption, Zimmer, Anreise, Abreise, Übernachtung, Gästezahl, Preise",
                     },
                     turnDetection: { type: "semantic_vad", eagerness: "auto", createResponse: true, interruptResponse: true },
                   },
                   output: { voice: credential.voice },
                 },
-              },
+              }
+            : { outputModalities: ["text"], reasoning: { effort: "low" } },
       });
       sessionRef.current = session;
       session.on("history_updated", (history) => setMessages(aiChatMessages(history)));
       session.on("agent_start", () => setBusy(true));
       session.on("agent_end", () => {
         setBusy(false);
-        setActivity(nextMode === "chat" ? "Antwort abgeschlossen." : "Ich höre zu.");
+        setActivity(canUseVoice && !session.muted ? "Mikrofon aktiv – ich höre zu." : "Bereit für Ihre nächste Nachricht.");
       });
       session.on("agent_tool_start", (_context, _agent, calledTool) => {
-        setActivity(calledTool.name === "preise_ermitteln" ? "Preise werden aus Haben gelesen …" : "Zimmerverfügbarkeit wird geprüft …");
+        setActivity(calledTool.name === "preise_ermitteln" ? "Zimmerpreise werden gelesen …" : "Zimmerverfügbarkeit wird geprüft …");
       });
       session.on("agent_tool_end", () => setActivity("PMS-Abfrage abgeschlossen."));
       session.on("audio_start", () => setSpeaking(true));
@@ -137,11 +135,18 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
         setError(`KI-Rezeption: ${realtimeErrorMessage(event)}`);
       });
       await session.connect({ apiKey: credential.clientSecret, model: credential.model });
+      if (canUseVoice) session.mute(true);
       setState("connected");
-      setActivity(nextMode === "chat" ? "Textchat verbunden." : "Verbunden – Sie können jetzt sprechen.");
+      setActivity(canUseVoice ? "Verbunden – schreiben oder Mikrofon aktivieren." : "Textchat verbunden; Sprache benötigt localhost oder HTTPS.");
     } catch (cause) {
       sessionRef.current?.close();
       sessionRef.current = null;
+      if (canUseVoice) {
+        setVoiceEnabled(false);
+        setActivity("Mikrofon nicht verfügbar; Textchat wird aufgebaut …");
+        await start(true);
+        return;
+      }
       setState("error");
       setBusy(false);
       setError(errorMessage(cause));
@@ -152,7 +157,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   function sendText(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || state !== "connected" || mode !== "chat" || busy) return;
+    if (!text || state !== "connected" || busy) return;
     try {
       sessionRef.current?.sendMessage(text);
       setInput("");
@@ -166,6 +171,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
   }
 
   function toggleMute() {
+    if (!voiceEnabled) return;
     const next = !muted;
     sessionRef.current?.mute(next);
     setMuted(next);
@@ -194,9 +200,7 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
               <div className="ai-reception-chat" aria-live="polite">
                 {messages.length === 0 && (
                   <p className="ai-reception-chat-empty">
-                    {mode === "voice"
-                      ? "Das Gesprochene erscheint hier als flüchtiges Transkript."
-                      : "Fragen Sie zum Beispiel nach einem freien Zimmer oder dem Übernachtungspreis."}
+                    Fragen Sie per Text oder Mikrofon nach einem freien Zimmer oder dem Übernachtungspreis.
                   </p>
                 )}
                 {messages.map((message) => (
@@ -207,39 +211,40 @@ export function AiReceptionWidget({ configured }: { configured: boolean }) {
                 ))}
                 <div ref={messagesEndRef} />
               </div>
-              {mode === "chat" && (
-                <form className="ai-reception-chat-form" onSubmit={sendText}>
-                  <label className="sr-only" htmlFor="ai-reception-message">Nachricht</label>
-                  <input
-                    id="ai-reception-message"
-                    value={input}
-                    maxLength={1_000}
-                    placeholder="Nachricht schreiben …"
-                    autoComplete="off"
-                    onChange={(event) => setInput(event.target.value)}
-                  />
-                  <button type="submit" className="btn" disabled={!input.trim() || busy}>Senden</button>
-                </form>
-              )}
+              <form className="ai-reception-chat-form" onSubmit={sendText}>
+                <label className="sr-only" htmlFor="ai-reception-message">Nachricht</label>
+                <input
+                  id="ai-reception-message"
+                  value={input}
+                  maxLength={1_000}
+                  placeholder={muted ? "Nachricht schreiben …" : "Mikrofon aktiv …"}
+                  autoComplete="off"
+                  onChange={(event) => setInput(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className={`ai-reception-microphone${!muted ? " active" : ""}`}
+                  aria-label={muted ? "Mikrofon aktivieren" : "Mikrofon stummschalten"}
+                  aria-pressed={!muted}
+                  title={voiceEnabled ? (muted ? "Mikrofon aktivieren" : "Mikrofon stummschalten") : "Mikrofon benötigt localhost oder HTTPS"}
+                  disabled={!voiceEnabled}
+                  onClick={toggleMute}
+                >
+                  <Icon name={muted ? "microphone" : "microphone-active"} size={19} />
+                </button>
+                <button type="submit" className="ai-reception-send" aria-label="Nachricht senden" disabled={!input.trim() || busy}>
+                  <Icon name="send" size={19} />
+                </button>
+              </form>
             </>
           )}
           <div className="ai-reception-actions">
             {state !== "connected" ? (
-              <>
-                <button type="button" className="btn" disabled={state === "connecting" || !configured} onClick={() => void start("chat")}>
-                  {state === "connecting" && mode === "chat" ? "Chat verbindet …" : "Textchat starten"}
-                </button>
-                <button type="button" className="btn secondary" disabled={state === "connecting" || !configured} onClick={() => void start("voice")}>
-                  {state === "connecting" && mode === "voice" ? "Sprache verbindet …" : "Sprachchat starten"}
-                </button>
-              </>
-            ) : mode === "voice" ? (
-              <>
-                <button type="button" className="btn secondary" onClick={toggleMute}>{muted ? "Mikrofon aktivieren" : "Stummschalten"}</button>
-                <button type="button" className="btn danger" onClick={stop}>Beenden</button>
-              </>
+              <button type="button" className="btn" disabled={state === "connecting" || !configured} onClick={() => void start()}>
+                {state === "connecting" ? "Chat verbindet …" : "Chat starten"}
+              </button>
             ) : (
-              <button type="button" className="btn secondary" onClick={stop}>Chat beenden</button>
+              <button type="button" className="btn secondary" onClick={stop}>Sitzung beenden</button>
             )}
           </div>
           <p className="ai-reception-privacy">Audio und Chat werden nicht im PMS gespeichert. Der Chatverlauf wird beim Beenden verworfen. Buchungen sind nicht möglich.</p>

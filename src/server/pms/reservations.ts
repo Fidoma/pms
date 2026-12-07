@@ -7,6 +7,7 @@ import { UserError } from "../errors.ts";
 import { createPmsInvoiceDraft, getPmsInvoice, updatePmsInvoiceDraft } from "./billing.ts";
 import { activeHostArticles, activeHostCustomers, hostArticles, hostContacts } from "./host-data.ts";
 import { getPmsSettings } from "./settings.ts";
+import { listRooms } from "./rooms.ts";
 
 export class ReservationError extends UserError {}
 
@@ -19,6 +20,7 @@ function validIsoDate(value: string): boolean {
 export const reservationItemInputSchema = z
   .object({
     roomId: z.uuid("Bitte ein Zimmer auswählen."),
+    occupancy: z.number().int("Die Belegung muss eine ganze Zahl sein.").min(1, "Mindestens eine Person ist erforderlich.").max(100),
     articleId: z.uuid("Bitte einen gültigen Artikel auswählen.").nullable().default(null),
     unitPrice: z.number().int().min(0, "Der Preis darf nicht negativ sein.").max(999_999_999, "Der Preis ist zu hoch.").default(0),
     quantity: z.number().int().min(1, "Die Anzahl muss größer als null sein.").max(2_147_483_647, "Die Anzahl ist zu hoch."),
@@ -60,6 +62,7 @@ export async function listReservations() {
         reservationId: schema.pmsReservationItems.reservationId,
         position: schema.pmsReservationItems.position,
         roomId: schema.pmsReservationItems.roomId,
+        occupancy: schema.pmsReservationItems.occupancy,
         articleId: schema.pmsReservationItems.articleId,
         unitPrice: schema.pmsReservationItems.unitPrice,
         quantity: schema.pmsReservationItems.quantity,
@@ -110,10 +113,7 @@ export async function listReservations() {
 
 export async function reservationFormOptions() {
   const [rooms, contacts, articles, settings] = await Promise.all([
-    db
-      .select({ id: schema.pmsRooms.id, number: schema.pmsRooms.number, name: schema.pmsRooms.name })
-      .from(schema.pmsRooms)
-      .where(isNull(schema.pmsRooms.archivedAt)),
+    listRooms(),
     activeHostCustomers(),
     activeHostArticles(),
     getPmsSettings(),
@@ -126,16 +126,39 @@ export async function reservationFormOptions() {
 async function validateReferences(input: z.output<typeof reservationInputSchema>): Promise<void> {
   const roomIds = [...new Set(input.items.map((item) => item.roomId))];
   const articleIds = [...new Set(input.items.flatMap((item) => (item.articleId ? [item.articleId] : [])))];
-  const [rooms, [contact], articles] = await Promise.all([
-    db.select({ id: schema.pmsRooms.id, archivedAt: schema.pmsRooms.archivedAt }).from(schema.pmsRooms).where(inArray(schema.pmsRooms.id, roomIds)),
+  const [rooms, roomRates, [contact], articles] = await Promise.all([
+    db
+      .select({ id: schema.pmsRooms.id, archivedAt: schema.pmsRooms.archivedAt, capacity: schema.pmsRooms.capacity })
+      .from(schema.pmsRooms)
+      .where(inArray(schema.pmsRooms.id, roomIds)),
+    db
+      .select({ roomId: schema.pmsRoomRates.roomId, occupancy: schema.pmsRoomRates.occupancy })
+      .from(schema.pmsRoomRates)
+      .where(inArray(schema.pmsRoomRates.roomId, roomIds)),
     hostContacts([input.contactId]),
     hostArticles(articleIds),
   ]);
   const roomsById = new Map(rooms.map((room) => [room.id, room]));
+  const occupanciesByRoom = new Map<string, Set<number>>();
+  for (const rate of roomRates) {
+    const occupancies = occupanciesByRoom.get(rate.roomId) ?? new Set<number>();
+    occupancies.add(rate.occupancy);
+    occupanciesByRoom.set(rate.roomId, occupancies);
+  }
   for (const roomId of roomIds) {
     const room = roomsById.get(roomId);
     if (!room) throw new ReservationError("Zimmer nicht gefunden.");
     if (room.archivedAt) throw new ReservationError("Das Zimmer ist archiviert.");
+  }
+  for (const item of input.items) {
+    const room = roomsById.get(item.roomId)!;
+    const configuredOccupancies = occupanciesByRoom.get(item.roomId);
+    if (configuredOccupancies && !configuredOccupancies.has(item.occupancy)) {
+      throw new ReservationError("Für diese Personenzahl ist am Zimmer kein Preis hinterlegt.");
+    }
+    if (!configuredOccupancies && item.occupancy > room.capacity) {
+      throw new ReservationError(`Das Zimmer ist nur für ${room.capacity} Personen ausgelegt.`);
+    }
   }
   if (!contact) throw new ReservationError("Kontakt nicht gefunden.");
   if (!contact.isCustomer) throw new ReservationError("Der Kontakt besitzt keine Kundenrolle.");
@@ -251,6 +274,7 @@ function invoiceDraftInput(reservation: Reservation) {
   const lines = reservation.items.map((item) => {
     const detail = [
       `Zimmer ${item.roomNumber}${item.roomName ? ` (${item.roomName})` : ""}`,
+      `${item.occupancy} ${item.occupancy === 1 ? "Person" : "Personen"}`,
       `${germanDate(item.arrivalDate)} – ${germanDate(item.departureDate)}`,
       item.description,
     ]

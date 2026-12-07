@@ -11,6 +11,7 @@ export const availabilityInputSchema = z
     arrivalDate: isoDateSchema,
     departureDate: isoDateSchema,
     guests: z.number().int().min(1).max(100),
+    excludeRoomNumbers: z.array(z.string().trim().min(1).max(50)).max(100).nullable().default(null),
   })
   .refine((input) => input.departureDate > input.arrivalDate, {
     message: "Die Abreise muss nach der Anreise liegen.",

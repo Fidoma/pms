@@ -7,19 +7,25 @@ description: Zimmer mit Nummer, Bezeichnung und Kapazität anlegen, bearbeiten u
 
 Im **PMS › Belegungsplan** verwaltest du den Zimmerstamm über **+ Zimmer** und die
 anklickbaren Zimmerbezeichnungen. Eine separate Zimmerliste gibt es nicht.
-Jedes Zimmer hat eine eindeutige Zimmernummer, eine Kapazität und auf Wunsch eine
-ergänzende Bezeichnung.
+Jedes Zimmer hat eine eindeutige Zimmernummer, Belegungspreise und auf Wunsch eine
+ergänzende Bezeichnung. Die maximale Belegung ergibt sich automatisch aus der
+höchsten Personenzahl mit hinterlegtem Preis.
 
 ## Zimmer anlegen und bearbeiten
 
 1. Wähle **+ Zimmer**.
 2. Trage die im Betrieb verwendete **Zimmernummer** ein, zum Beispiel `101` oder
    `A-2`.
-3. Ergänze bei Bedarf eine **Bezeichnung** und gib die maximale **Kapazität** an.
-4. Wähle **Anlegen**.
+3. Ergänze bei Bedarf eine **Bezeichnung**.
+4. Hinterlege unter **Preise nach Belegung** mindestens einen Preis pro Nacht. Für
+   eine Person, zwei Personen und weitere Belegungen können unterschiedliche Preise
+   gespeichert werden; dieselbe Personenzahl darf nur einmal vorkommen.
+5. Wähle **Anlegen**.
 
-Über **Bearbeiten** kannst du Nummer, Bezeichnung und Kapazität später ändern.
-Zimmernummern sind unabhängig von Groß- und Kleinschreibung eindeutig.
+Über **Bearbeiten** kannst du Nummer, Bezeichnung und Belegungspreise später ändern.
+Zimmernummern sind unabhängig von Groß- und Kleinschreibung eindeutig. Die
+Zimmerakte zeigt die aktuell hinterlegten Belegungspreise und die daraus abgeleitete
+maximale Belegung an.
 
 ## Zimmerakte und Kennzahlen
 

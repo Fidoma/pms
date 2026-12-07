@@ -25,10 +25,15 @@ export async function findAvailableRooms(input: AvailabilityInput) {
         ),
       ),
   ]);
-  const availableRooms = publicAvailableRooms(rooms, new Set(occupied.map((row) => row.roomId)));
+  const excludedRoomNumbers = new Set(values.excludeRoomNumbers?.map((number) => number.toLocaleLowerCase("de")) ?? []);
+  const availableRooms = publicAvailableRooms(
+    rooms.filter((room) => !excludedRoomNumbers.has(room.number.toLocaleLowerCase("de"))),
+    new Set(occupied.map((row) => row.roomId)),
+  );
+  const { excludeRoomNumbers: _excludedRoomNumbers, ...query } = values;
   if (availableRooms.length === 0) {
-    return { ...values, available: false, rooms: [] };
+    return { ...query, available: false, rooms: [] };
   }
-  return { ...values, available: true, rooms: availableRooms };
+  return { ...query, available: true, rooms: availableRooms };
 }
 

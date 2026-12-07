@@ -14,9 +14,11 @@ und enthält eine oder mehrere Zimmerpositionen.
 1. Wähle **Neue Reservierung**.
 2. Suche den **Kunden** nach Name, Kundennummer oder Ort. In derselben Auswahl kannst
    du bei Bedarf einen neuen Kunden anlegen.
-3. Wähle in der ersten Position das **Zimmer** und optional einen **Artikel**. Bei der
-   Artikelauswahl übernimmt Haben dessen aktuellen Preis; der Preis bleibt in der
-   Reservierung frei änderbar und wird auch bei späteren Änderungen am Artikel nicht angepasst.
+3. Wähle in der ersten Position das **Zimmer** und die Zahl der **Personen**. Für den
+   Standardartikel übernimmt das PMS den zum Zimmer und zur Belegung passenden Preis.
+   Bei einem anderen Artikel übernimmt es dessen aktuellen Preis aus Haben. Der Preis
+   bleibt in der Reservierung frei änderbar und wird auch bei späteren Änderungen an
+   Zimmerpreis oder Artikel nicht angepasst.
    Trage anschließend **Anreise** und **Abreise** ein.
    Der Abreisetag zählt nicht als Übernachtung
    und kann deshalb schon der Anreisetag der nächsten Reservierung sein.
@@ -34,7 +36,7 @@ bei parallelem Speichern.
 Wähle bei einer aktiven Reservierung **Rechnung erstellen**. Haben legt einen
 Rechnungsentwurf für den Kunden an und öffnet ihn zur Kontrolle. Jede
 Reservierungsposition wird zu einer Rechnungsposition. Der Artikel bildet die
-Positionsbezeichnung. Zimmer, Anreise, Abreise und die optionale Beschreibung stehen
+Positionsbezeichnung. Zimmer, Personenzahl, Anreise, Abreise und die optionale Beschreibung stehen
 im Detailfeld darunter. Die Zahl der Übernachtungen zwischen Anreise und Abreise wird
 als Menge übernommen. Der in der Reservierung vereinbarte Preis bleibt der Einzelpreis.
 Danach öffnet **Rechnung anzeigen** die verknüpfte Rechnung. Wird der Rechnungsentwurf

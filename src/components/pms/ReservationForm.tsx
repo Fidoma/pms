@@ -36,6 +36,7 @@ export function ReservationForm({
       ? reservation.items.map((item, index) => ({
           key: index + 1,
           roomId: item.roomId,
+          occupancy: String(item.occupancy),
           articleId: item.articleId ?? "",
           unitPrice: formatEuroInput(item.unitPrice),
           quantity: formatMillis(item.quantity),
@@ -47,8 +48,13 @@ export function ReservationForm({
           {
             key: 1,
             roomId: prefill?.roomId ?? "",
+            occupancy: "1",
             articleId: defaultArticle?.id ?? "",
-            unitPrice: defaultArticle ? formatEuroInput(defaultArticle.unitPrice) : "",
+            unitPrice: (() => {
+              const room = options.rooms.find((candidate) => candidate.id === prefill?.roomId);
+              const rate = room?.rates.find((candidate) => candidate.occupancy === 1);
+              return rate ? formatEuroInput(rate.unitPrice) : defaultArticle ? formatEuroInput(defaultArticle.unitPrice) : "";
+            })(),
             quantity: quantityFromDates(prefill?.arrivalDate ?? "", prefill?.departureDate ?? ""),
             arrivalDate: prefill?.arrivalDate ?? "",
             departureDate: prefill?.departureDate ?? "",
@@ -74,6 +80,21 @@ export function ReservationForm({
       setError(`In Position ${invalidPrice + 1} muss der Preis ein gültiger, nicht negativer Betrag sein.`);
       return;
     }
+    const invalidOccupancy = positions.findIndex((position) => {
+      const occupancy = Number(position.occupancy);
+      const room = options.rooms.find((candidate) => candidate.id === position.roomId);
+      const configuredOccupancies = room?.rates.map((rate) => rate.occupancy) ?? [];
+      return (
+        !Number.isInteger(occupancy) ||
+        occupancy < 1 ||
+        !room ||
+        (configuredOccupancies.length > 0 ? !configuredOccupancies.includes(occupancy) : occupancy > room.capacity)
+      );
+    });
+    if (invalidOccupancy >= 0) {
+      setError(`In Position ${invalidOccupancy + 1} ist für die Personenzahl kein Zimmerpreis hinterlegt.`);
+      return;
+    }
     const invalidQuantity = positions.findIndex((position) => {
       const quantity = parseMillis(position.quantity);
       return quantity === null || quantity <= 0;
@@ -90,8 +111,9 @@ export function ReservationForm({
           id: reservation?.id ?? null,
           reservation: {
             contactId,
-            items: positions.map(({ roomId, articleId, unitPrice, quantity, arrivalDate, departureDate, description }) => ({
+            items: positions.map(({ roomId, occupancy, articleId, unitPrice, quantity, arrivalDate, departureDate, description }) => ({
               roomId,
+              occupancy: Number(occupancy),
               articleId: articleId || null,
               unitPrice: parseEuro(unitPrice)!,
               quantity: parseMillis(quantity)!,

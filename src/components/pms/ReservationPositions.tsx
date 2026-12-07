@@ -8,6 +8,7 @@ import { PriceKeypadDialog } from "./PriceKeypadDialog.tsx";
 export interface ReservationPositionDraft {
   key: number;
   roomId: string;
+  occupancy: string;
   articleId: string;
   unitPrice: string;
   quantity: string;
@@ -20,6 +21,21 @@ interface RoomOption {
   id: string;
   number: string;
   name: string;
+  capacity: number;
+  rates: { occupancy: number; unitPrice: number }[];
+}
+
+const euroInput = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+function standardPrice(room: RoomOption | undefined, occupancy: number, fallback?: ArticleOption): string {
+  const rate = room?.rates.find((candidate) => candidate.occupancy === occupancy);
+  return rate ? euroInput(rate.unitPrice) : fallback ? euroInput(fallback.unitPrice) : "";
+}
+
+function roomOccupancies(room: RoomOption | undefined): number[] {
+  if (!room) return [1];
+  const configured = room.rates.map((rate) => rate.occupancy).sort((left, right) => left - right);
+  return configured.length > 0 ? configured : Array.from({ length: room.capacity }, (_, index) => index + 1);
 }
 
 export function quantityFromDates(arrivalDate: string, departureDate: string): string {
@@ -58,8 +74,9 @@ export function ReservationPositions({
       {
         key: Math.max(0, ...positions.map((position) => position.key)) + 1,
         roomId: "",
+        occupancy: "1",
         articleId: defaultArticle?.id ?? "",
-        unitPrice: defaultArticle ? (defaultArticle.unitPrice / 100).toFixed(2).replace(".", ",") : "",
+        unitPrice: standardPrice(undefined, 1, defaultArticle),
         quantity: quantityFromDates(last?.arrivalDate ?? "", last?.departureDate ?? ""),
         arrivalDate: last?.arrivalDate ?? "",
         departureDate: last?.departureDate ?? "",
@@ -73,6 +90,7 @@ export function ReservationPositions({
       <h3 id="reservation-positions-heading">Positionen</h3>
       <div className="reservation-position-row head" aria-hidden="true">
         <div>Zimmer</div>
+        <div className="num">Personen</div>
         <div>Artikel</div>
         <div className="num">Preis</div>
         <div className="num">Anzahl</div>
@@ -91,7 +109,19 @@ export function ReservationPositions({
                 value={position.roomId}
                 required
                 disabled={disabled}
-                onChange={(event) => update(position.key, { roomId: event.target.value })}
+                onChange={(event) => {
+                  const room = rooms.find((candidate) => candidate.id === event.target.value);
+                  const article = articles.find((candidate) => candidate.id === position.articleId);
+                  const currentOccupancy = Number(position.occupancy);
+                  const occupancies = roomOccupancies(room);
+                  const occupancy = occupancies.includes(currentOccupancy) ? currentOccupancy : occupancies[0]!;
+                  update(position.key, {
+                    roomId: event.target.value,
+                    occupancy: String(occupancy),
+                    unitPrice:
+                      article && article.id !== defaultArticle?.id ? euroInput(article.unitPrice) : standardPrice(room, occupancy, defaultArticle),
+                  });
+                }}
               >
                 <option value="">Bitte auswählen</option>
                 {rooms.map((room) => (
@@ -103,6 +133,35 @@ export function ReservationPositions({
               </select>
             )}
           </Field>
+          <Field label={<span className="reservation-position-label">Personen</span>}>
+            {(control) => {
+              const room = rooms.find((candidate) => candidate.id === position.roomId);
+              return (
+                <select
+                  {...control}
+                  aria-label={`Personen Position ${index + 1}`}
+                  value={position.occupancy}
+                  required
+                  disabled={disabled || !room}
+                  onChange={(event) => {
+                    const occupancy = Number(event.target.value);
+                    const article = articles.find((candidate) => candidate.id === position.articleId);
+                    update(position.key, {
+                      occupancy: event.target.value,
+                      unitPrice:
+                        article && article.id !== defaultArticle?.id ? euroInput(article.unitPrice) : standardPrice(room, occupancy, defaultArticle),
+                    });
+                  }}
+                >
+                  {roomOccupancies(room).map((occupancy) => (
+                    <option key={occupancy} value={occupancy}>
+                      {occupancy}
+                    </option>
+                  ))}
+                </select>
+              );
+            }}
+          </Field>
           <Field label={<span className="reservation-position-label">Artikel</span>}>
             {() => (
               <ArticleSelectCombobox
@@ -113,7 +172,14 @@ export function ReservationPositions({
                 onPick={(article) =>
                   update(position.key, {
                     articleId: article?.id ?? "",
-                    ...(article ? { unitPrice: (article.unitPrice / 100).toFixed(2).replace(".", ",") } : {}),
+                    ...(article
+                      ? {
+                          unitPrice:
+                            article.id === defaultArticle?.id
+                              ? standardPrice(rooms.find((room) => room.id === position.roomId), Number(position.occupancy), article)
+                              : euroInput(article.unitPrice),
+                        }
+                      : {}),
                   })
                 }
               />

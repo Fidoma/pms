@@ -13,4 +13,10 @@ describe("KI-Zimmerverfügbarkeit", () => {
   it("weist ungültige Aufenthaltszeiträume zurück", () => {
     expect(() => availabilityInputSchema.parse({ arrivalDate: "2027-01-03", departureDate: "2027-01-03", guests: 1 })).toThrow();
   });
+
+  it("akzeptiert Zimmerausschlüsse für einen Mehrzimmervergleich", () => {
+    expect(
+      availabilityInputSchema.parse({ arrivalDate: "2027-01-03", departureDate: "2027-01-04", guests: 1, excludeRoomNumbers: ["1"] }),
+    ).toMatchObject({ excludeRoomNumbers: ["1"] });
+  });
 });

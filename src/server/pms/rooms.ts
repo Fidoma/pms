@@ -4,19 +4,32 @@ import { withActor } from "../actor.ts";
 import { db, schema } from "./database.ts";
 import { isUniqueViolation, UserError } from "../errors.ts";
 
-export type Room = typeof schema.pmsRooms.$inferSelect;
+export type RoomRate = Pick<typeof schema.pmsRoomRates.$inferSelect, "id" | "occupancy" | "unitPrice">;
+export type Room = typeof schema.pmsRooms.$inferSelect & { rates: RoomRate[] };
 
 export class RoomError extends UserError {}
 
-export const roomInputSchema = z.object({
-  number: z.string().trim().min(1, "Zimmernummer fehlt.").max(50, "Die Zimmernummer darf höchstens 50 Zeichen lang sein."),
-  name: z.string().trim().max(100, "Die Bezeichnung darf höchstens 100 Zeichen lang sein.").default(""),
-  capacity: z
-    .number()
-    .int("Die Kapazität muss eine ganze Zahl sein.")
-    .min(1, "Die Kapazität muss mindestens 1 sein.")
-    .max(100, "Die Kapazität darf höchstens 100 sein."),
+const roomRateInputSchema = z.object({
+  occupancy: z.number().int("Die Belegung muss eine ganze Zahl sein.").min(1).max(100),
+  unitPrice: z.number().int().min(0, "Der Preis darf nicht negativ sein.").max(999_999_999, "Der Preis ist zu hoch."),
 });
+
+export const roomInputSchema = z
+  .object({
+    number: z.string().trim().min(1, "Zimmernummer fehlt.").max(50, "Die Zimmernummer darf höchstens 50 Zeichen lang sein."),
+    name: z.string().trim().max(100, "Die Bezeichnung darf höchstens 100 Zeichen lang sein.").default(""),
+    rates: z.array(roomRateInputSchema).min(1, "Mindestens ein Belegungspreis ist erforderlich.").max(100),
+  })
+  .superRefine((input, context) => {
+    const occupancies = new Set<number>();
+    input.rates.forEach((rate, index) => {
+      if (occupancies.has(rate.occupancy)) {
+        context.addIssue({ code: "custom", path: ["rates", index, "occupancy"], message: "Für diese Belegung ist bereits ein Preis vorhanden." });
+      }
+      occupancies.add(rate.occupancy);
+    });
+  })
+  .transform((input) => ({ ...input, capacity: Math.max(...input.rates.map((rate) => rate.occupancy)) }));
 
 export type RoomInput = z.input<typeof roomInputSchema>;
 
@@ -24,12 +37,17 @@ const roomNumberCollator = new Intl.Collator("de", { numeric: true, sensitivity:
 
 /** Aktive Zimmer zuerst, innerhalb der Gruppen nach natürlich gelesener Zimmernummer */
 export async function listRooms({ archived = false }: { archived?: boolean } = {}): Promise<Room[]> {
-  const rows = await db
-    .select()
-    .from(schema.pmsRooms)
-    .where(archived ? undefined : isNull(schema.pmsRooms.archivedAt))
-    .orderBy(asc(schema.pmsRooms.archivedAt));
-  return rows.sort((left, right) => {
+  const [rows, rates] = await Promise.all([
+    db.select().from(schema.pmsRooms).where(archived ? undefined : isNull(schema.pmsRooms.archivedAt)).orderBy(asc(schema.pmsRooms.archivedAt)),
+    db.select().from(schema.pmsRoomRates).orderBy(asc(schema.pmsRoomRates.occupancy)),
+  ]);
+  const ratesByRoom = new Map<string, RoomRate[]>();
+  for (const rate of rates) {
+    const roomRates = ratesByRoom.get(rate.roomId) ?? [];
+    roomRates.push({ id: rate.id, occupancy: rate.occupancy, unitPrice: rate.unitPrice });
+    ratesByRoom.set(rate.roomId, roomRates);
+  }
+  return rows.map((room) => ({ ...room, rates: ratesByRoom.get(room.id) ?? [] })).sort((left, right) => {
     const archiveOrder = Number(Boolean(left.archivedAt)) - Number(Boolean(right.archivedAt));
     return archiveOrder || roomNumberCollator.compare(left.number, right.number);
   });
@@ -47,22 +65,36 @@ async function translateNumberConflict<T>(operation: () => Promise<T>): Promise<
 export async function createRoom(actor: string, input: RoomInput): Promise<Room> {
   const values = roomInputSchema.parse(input);
   return translateNumberConflict(async () => {
-    const [row] = await withActor(actor, (tx) => tx.insert(schema.pmsRooms).values(values).returning());
-    return row!;
+    return withActor(actor, async (tx) => {
+      const { rates, ...roomValues } = values;
+      const [row] = await tx.insert(schema.pmsRooms).values(roomValues).returning();
+      const insertedRates = await tx
+        .insert(schema.pmsRoomRates)
+        .values(rates.map((rate) => ({ ...rate, roomId: row!.id })))
+        .returning({ id: schema.pmsRoomRates.id, occupancy: schema.pmsRoomRates.occupancy, unitPrice: schema.pmsRoomRates.unitPrice });
+      return { ...row!, rates: insertedRates };
+    });
   });
 }
 
 export async function updateRoom(actor: string, id: string, input: RoomInput): Promise<Room> {
   const values = roomInputSchema.parse(input);
   const row = await translateNumberConflict(async () => {
-    const [updated] = await withActor(actor, (tx) =>
-      tx
+    return withActor(actor, async (tx) => {
+      const { rates, ...roomValues } = values;
+      const [updated] = await tx
         .update(schema.pmsRooms)
-        .set({ ...values, updatedAt: new Date() })
+        .set({ ...roomValues, updatedAt: new Date() })
         .where(eq(schema.pmsRooms.id, id))
-        .returning(),
-    );
-    return updated;
+        .returning();
+      if (!updated) return undefined;
+      await tx.delete(schema.pmsRoomRates).where(eq(schema.pmsRoomRates.roomId, id));
+      const insertedRates = await tx
+        .insert(schema.pmsRoomRates)
+        .values(rates.map((rate) => ({ ...rate, roomId: id })))
+        .returning({ id: schema.pmsRoomRates.id, occupancy: schema.pmsRoomRates.occupancy, unitPrice: schema.pmsRoomRates.unitPrice });
+      return { ...updated, rates: insertedRates };
+    });
   });
   if (!row) throw new RoomError("Zimmer nicht gefunden.");
   return row;

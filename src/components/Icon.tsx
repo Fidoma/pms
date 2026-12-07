@@ -122,6 +122,20 @@ const PATHS = {
   wallet: <path d="M19 7V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h13a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6M16 14h.01" />,
   badge: <path d="M6 3h12v18H6zM12 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 17a3 3 0 0 1 6 0" />,
   calculator: <path d="M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01" />,
+  microphone: (
+    <>
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" />
+    </>
+  ),
+  "microphone-active": (
+    <>
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" />
+      <path d="M3 8v6M21 8v6" />
+    </>
+  ),
+  send: <path d="M21 3L10 14M21 3l-6.5 18-4.5-7-7-4.5z" />,
   book: <path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z" />,
   briefcase: <path d="M4 7h16v12H4zM9 7V5h6v2M4 12h16" />,
   // Seitenleiste ein- und ausklappen: Fenster mit Leiste links, der Pfeil zeigt die Richtung

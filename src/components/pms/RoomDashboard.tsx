@@ -11,6 +11,7 @@ type Room = {
   capacity: number;
   cleaningStatus: "clean" | "dirty";
   archivedAt: Date | null;
+  rates: { occupancy: number; unitPrice: number }[];
 };
 type Statistics = NonNullable<Awaited<ReturnType<typeof getRoomStatistics>>>;
 type Period = "current-year" | "last-year" | "current-month" | "last-month" | "all";
@@ -72,7 +73,7 @@ export function RoomDashboard({
         <div>
           <strong>{room.name || "Ohne Bezeichnung"}</strong>
           <span className="small muted">
-            Kapazität {room.capacity} · {room.archivedAt ? "Archiviert" : "Aktiv"}
+            Maximale Belegung {room.capacity} · {room.archivedAt ? "Archiviert" : "Aktiv"}
           </span>
         </div>
         {!room.archivedAt && (
@@ -93,6 +94,26 @@ export function RoomDashboard({
           </div>
         )}
       </div>
+
+      <section className="room-dashboard-section" aria-labelledby="room-rates-title">
+        <div className="room-dashboard-section-head">
+          <div>
+            <h3 id="room-rates-title">Belegungspreise</h3>
+            <p className="small muted">Standardpreis pro Nacht</p>
+          </div>
+        </div>
+        {room.rates.length === 0 ? (
+          <p className="muted room-empty">Noch keine Belegungspreise hinterlegt.</p>
+        ) : (
+          <div className="room-rate-summary">
+            {room.rates.map((rate) => (
+              <span className="pill" key={rate.occupancy}>
+                {rate.occupancy} {rate.occupancy === 1 ? "Person" : "Personen"} · {formatEuro(rate.unitPrice)}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
 
       <label className="room-period">
         Zeitraum

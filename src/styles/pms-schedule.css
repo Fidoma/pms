@@ -143,9 +143,20 @@
 .reservation-form { max-width: 1440px; }
 .reservation-positions { display: grid; gap: 12px; }
 .reservation-positions h3 { margin: 4px 0 0; font-size: 15px; }
-.reservation-position-row { display: grid; grid-template-columns: minmax(120px, .65fr) minmax(180px, 1fr) minmax(105px, .5fr) minmax(82px, .4fr) minmax(130px, .6fr) minmax(130px, .6fr) minmax(150px, .85fr) 36px; gap: 8px; align-items: end; }
+.reservation-position-row { display: grid; grid-template-columns: minmax(120px, .65fr) minmax(76px, .35fr) minmax(180px, 1fr) minmax(105px, .5fr) minmax(82px, .4fr) minmax(130px, .6fr) minmax(130px, .6fr) minmax(150px, .85fr) 36px; gap: 8px; align-items: end; }
 .reservation-position-row.head { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0 4px; }
 .reservation-position-row .field { min-width: 0; }
+.room-rate-editor { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.room-rate-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.room-rate-heading h3 { margin: 0; font-size: 15px; }
+.room-rate-heading p { margin: 4px 0 0; }
+.room-rate-list { display: grid; gap: 8px; }
+.room-rate-row { display: grid; grid-template-columns: minmax(100px, .35fr) minmax(160px, .65fr) 36px; gap: 8px; align-items: end; }
+.room-rate-remove { margin-bottom: 1px; }
+.room-rate-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.price-input-suffix { position: relative; }
+.price-input-suffix input { width: 100%; padding-right: 32px; }
+.price-input-suffix span { position: absolute; right: 12px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .reservation-position-label { display: none; }
 .reservation-position-actions { display: flex; align-items: center; min-height: 38px; }
 .reservation-cols { grid-template-columns: minmax(185px, 1.2fr) minmax(120px, .8fr) minmax(150px, 1fr) 70px minmax(360px, auto); }
@@ -225,9 +236,15 @@
 .ai-reception-message { justify-self: start; max-width: 88%; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px 10px 10px 2px; background: var(--surface); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-reception-message.user { justify-self: end; border-color: color-mix(in srgb, var(--accent) 25%, var(--line)); border-radius: 10px 10px 2px; background: var(--accent-soft); }
 .ai-reception-message > span { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
-.ai-reception-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 10px; }
-.ai-reception-chat-form input { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.ai-reception-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px; gap: 6px; margin-bottom: 10px; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ai-reception-chat-form input { min-width: 0; padding: 7px 8px; border: 0; background: transparent; color: var(--ink); font: inherit; }
 .ai-reception-chat-form input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.ai-reception-microphone, .ai-reception-send { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.ai-reception-microphone:hover:not(:disabled) { background: var(--surface-strong); color: var(--ink); }
+.ai-reception-microphone.active { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.ai-reception-microphone:disabled { opacity: .35; cursor: not-allowed; }
+.ai-reception-send { background: var(--accent); color: white; }
+.ai-reception-send:disabled { opacity: .4; cursor: not-allowed; }
 .ai-reception-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ai-reception-actions .btn { flex: 1 1 auto; }
 .ai-reception-privacy { margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.45; }
@@ -264,6 +281,8 @@
   .form-dialog:has(> .tourism-dialog-content) { width: 100vw; height: 100dvh; margin: 0; border-width: 0; border-radius: 0; }
   .form-dialog:has(> .hotel-dialog-content) { width: 100vw; height: 100dvh; margin: 0; border-width: 0; border-radius: 0; }
   .form-dialog > .reservation-form .reservation-position-row { grid-template-columns: 1fr; }
+  .room-rate-heading { align-items: stretch; flex-direction: column; }
+  .room-rate-row { grid-template-columns: 1fr 1fr 36px; }
   .schedule-toolbar { align-items: stretch; flex-direction: column; }
   .schedule-toolbar-actions { width: 100%; }
   .schedule-search { width: 100%; min-width: 0; margin-left: 0; }

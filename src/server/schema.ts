@@ -69,6 +69,20 @@ export const pmsRooms = pgTable("pms_rooms", {
   check("pms_rooms_capacity", sql`${table.capacity} between 1 and 100`),
 ]);
 
+export const pmsRoomRates = pgTable("pms_room_rates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roomId: uuid("room_id").notNull().references(() => pmsRooms.id, { onDelete: "cascade" }),
+  occupancy: smallint("occupancy").notNull(),
+  unitPrice: integer("unit_price").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("pms_room_rates_room_occupancy_unique").on(table.roomId, table.occupancy),
+  index("pms_room_rates_room").on(table.roomId),
+  check("pms_room_rates_occupancy", sql`${table.occupancy} between 1 and 100`),
+  check("pms_room_rates_unit_price", sql`${table.unitPrice} between 0 and 999999999`),
+]);
+
 export const pmsReservations = pgTable("pms_reservations", {
   id: uuid("id").primaryKey().defaultRandom(),
   roomId: uuid("room_id").notNull().references(() => pmsRooms.id),
@@ -95,6 +109,7 @@ export const pmsReservationItems = pgTable("pms_reservation_items", {
   reservationId: uuid("reservation_id").notNull().references(() => pmsReservations.id),
   position: smallint("position").notNull(),
   roomId: uuid("room_id").notNull().references(() => pmsRooms.id),
+  occupancy: smallint("occupancy").notNull().default(1),
   articleId: uuid("article_id"),
   unitPrice: integer("unit_price").notNull().default(0),
   quantity: integer("quantity").notNull().default(1000),
@@ -108,6 +123,7 @@ export const pmsReservationItems = pgTable("pms_reservation_items", {
   uniqueIndex("pms_reservation_items_position_unique").on(table.reservationId, table.position),
   index("pms_reservation_items_room_period").on(table.roomId, table.arrivalDate, table.departureDate),
   check("pms_reservation_items_period", sql`${table.departureDate} > ${table.arrivalDate}`),
+  check("pms_reservation_items_occupancy", sql`${table.occupancy} between 1 and 100`),
   check("pms_reservation_items_unit_price", sql`${table.unitPrice} between 0 and 999999999`),
   check("pms_reservation_items_quantity", sql`${table.quantity} between 1 and 2147483647`),
 ]);

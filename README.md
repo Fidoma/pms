@@ -7,6 +7,10 @@ Es greift ausschließlich über die versionierte REST-API auf Haben zu.
 Die Anzahl einer Reservierungsposition wird zunächst aus Anreise und Abreise berechnet
 und kann für Pauschalen vor dem Erstellen des Rechnungsentwurfs geändert werden.
 Ein Zahlenfeld am Preis ermöglicht die schnelle, genaue Eingabe auf Touch-Geräten.
+Zimmer besitzen beliebig viele Belegungspreise; die höchste Personenzahl bestimmt
+automatisch die maximale Belegung. Bei der Reservierung schlägt das PMS den Preis für
+die gewählte Personenzahl vor und speichert den tatsächlich vereinbarten Preis
+dauerhaft an der Reservierungsposition.
 
 ## Verbindung zu Haben
 
@@ -74,19 +78,20 @@ docker compose up --build -d
 ```
 
 Danach unter <http://localhost:3300> anmelden und unten rechts **KI-Rezeption** öffnen.
-Der **Textchat** funktioniert auch auf einem Handy über die lokale HTTP-Adresse.
-Für **Sprachchat** den Mikrofonzugriff erlauben. Zum Beispiel:
+Text und Sprache verwenden dasselbe Chatfenster und denselben flüchtigen Verlauf.
+Zum Sprechen das Mikrofonsymbol neben der Texteingabe aktivieren und den
+Mikrofonzugriff erlauben. Zum Beispiel:
 
 - „Welche Zimmer sind vom 10. bis 12. Januar 2027 für zwei Personen frei?“
-- „Was kosten drei Übernachtungen ohne Frühstück?“
+- „Was kosten drei Übernachtungen für zwei Personen?“
 
 Im Sprachmodus zeigt das Fenster die erkannten Aussagen und gesprochenen Antworten
 als flüchtigen Gesprächsverlauf an. Die KI antwortet bewusst kurz und führt interne
 Preis- oder Verfügbarkeitsabfragen ohne zusätzliche Ansage aus.
 
-Mikrofonzugriff funktioniert auf `localhost` oder über HTTPS. Ein Aufruf über eine
-ungesicherte HTTP-Adresse im lokalen Netzwerk wird von vielen Browsern blockiert.
-Der Textchat bleibt während der Sitzung nur im Arbeitsspeicher des Browsers und wird
+Mikrofonzugriff funktioniert auf `localhost` oder über HTTPS. Bei einem Aufruf über
+eine ungesicherte HTTP-Adresse im lokalen Netzwerk bleibt das Mikrofon deaktiviert,
+der Textchat funktioniert weiterhin. Der Chat bleibt während der Sitzung nur im Arbeitsspeicher des Browsers und wird
 beim Beenden verworfen. Das PMS speichert weder Audiodateien noch Gesprächsverläufe;
 auch SDK-Tracing ist für diese Sitzungen deaktiviert.
 
