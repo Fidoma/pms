@@ -114,7 +114,7 @@ const withPublicUrl = <T extends HabenInvoiceSummary>(invoice: T): T => ({ ...in
 export const listHabenInvoices = async () => (await request<Page<HabenInvoiceSummary>>("/rechnungen?externalSource=pms&limit=500")).data.map(withPublicUrl);
 export const getHabenInvoice = async (id: string) => withPublicUrl(await request<HabenInvoice>(`/rechnungen/${encodeURIComponent(id)}`));
 
-export function createHabenContact(input: { name: string; email?: string; strasse?: string; plz?: string; ort?: string; land?: string }) {
+export function createHabenContact(input: { name: string; email?: string; strasse?: string; plz?: string; ort?: string; land?: string; telefon?: string; ustId?: string }) {
   return request<HabenContact>("/kontakte", { method: "POST", body: JSON.stringify(input) });
 }
 

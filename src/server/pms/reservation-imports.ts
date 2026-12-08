@@ -19,6 +19,8 @@ export const reservationImportInputSchema = z.object({
     postalCode: z.string().trim().max(20).default(""),
     city: z.string().trim().max(100).default(""),
     country: z.string().trim().length(2).default("DE"),
+    phone: z.string().trim().max(100).default(""),
+    vatId: z.string().trim().max(40).default(""),
   }),
   item: z
     .object({
@@ -78,6 +80,8 @@ async function contactForImport(input: z.output<typeof reservationImportInputSch
     plz: input.contact.postalCode,
     ort: input.contact.city,
     land: input.contact.country,
+    telefon: input.contact.phone,
+    ustId: input.contact.vatId,
   });
   return created.id;
 }
