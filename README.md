@@ -41,6 +41,13 @@ docker compose up --build
 Das PMS ist danach unter <http://localhost:3300> erreichbar. Beim ersten Aufruf wird
 mit `PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt.
 
+Alternativ übernimmt ein zentraler OpenID-Connect-Anbieter die Anmeldung. Mit
+`OIDC_ONLY=true` sowie Discovery-URL, Client-ID und Client-Geheimnis aus
+`.env.example` sind lokale Anmeldung und Einrichtung deaktiviert. Das PMS kennt
+keine Rollen: Jedes beim Anbieter zugelassene Konto hat vollständigen PMS-Zugriff.
+Der Callback lautet
+`http://localhost:3300/api/auth/oauth2/callback/pocket-id`.
+
 Für Tests im lokalen Netzwerk kann `PMS_BIND_ADDRESS=0.0.0.0` gesetzt werden. Dann
 ist die App über `http://<IP-DES-RECHNERS>:3300` erreichbar; `BETTER_AUTH_URL` muss
 auf dieselbe Netzwerkadresse zeigen. Zusätzliche lokale Adressen werden kommasepariert

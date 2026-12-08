@@ -37,6 +37,11 @@ services:
       HABEN_API_HOST: ${HABEN_API_HOST:-}
       HABEN_API_TOKEN: ${HABEN_API_TOKEN}
       HABEN_WEB_URL: ${HABEN_WEB_URL:-http://localhost:3200}
+      OIDC_ONLY: ${OIDC_ONLY:-false}
+      OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_DISPLAY_NAME: ${OIDC_DISPLAY_NAME:-Pocket ID}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -44,6 +49,7 @@ services:
       haben-api:
         aliases:
           - pms-app
+      pocket-id:
     ports:
       - "${PMS_BIND_ADDRESS:-127.0.0.1}:${PMS_PORT:-3300}:3000"
 
@@ -54,3 +60,6 @@ networks:
   haben-api:
     external: true
     name: ${HABEN_DOCKER_NETWORK:-haben-preview_default}
+  pocket-id:
+    external: true
+    name: pocket-id-local_default

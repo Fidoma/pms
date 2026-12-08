@@ -10,11 +10,13 @@ export const Route = createFileRoute("/login")({
     const state = await getAuthState();
     if (!state.initialized) throw redirect({ to: "/setup" });
     if (state.user) throw redirect({ to: "/" });
+    return { oidc: state.oidc };
   },
   component: LoginPage,
 });
 
 function LoginPage() {
+  const { oidc } = Route.useRouteContext();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,12 +35,25 @@ function LoginPage() {
       setBusy(false);
     }
   }
+  async function signInWithOidc() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await authClient.signIn.oauth2({ providerId: "pocket-id", callbackURL: "/" });
+      if (result.error) throw new Error(result.error.message);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setBusy(false);
+    }
+  }
   return <section className="auth-page"><form className="card auth-card stack" onSubmit={submit}>
     <div className="brand"><span className="brand-mark">P</span>PMS</div>
     <h1>Anmelden</h1>
-    <Field label="E-Mail">{(control) => <input {...control} name="email" type="email" required autoComplete="username" />}</Field>
-    <Field label="Passwort">{(control) => <input {...control} name="password" type="password" required autoComplete="current-password" />}</Field>
+    {!oidc && <Field label="E-Mail">{(control) => <input {...control} name="email" type="email" required autoComplete="username" />}</Field>}
+    {!oidc && <Field label="Passwort">{(control) => <input {...control} name="password" type="password" required autoComplete="current-password" />}</Field>}
     {error && <p className="field-error" role="alert">{error}</p>}
-    <button className="btn btn-primary" type="submit" disabled={busy}>Anmelden</button>
+    {oidc
+      ? <button className="btn btn-primary" type="button" disabled={busy} onClick={signInWithOidc}>Mit {oidc.displayName} anmelden</button>
+      : <button className="btn btn-primary" type="submit" disabled={busy}>Anmelden</button>}
   </form></section>;
 }

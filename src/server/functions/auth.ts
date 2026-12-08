@@ -11,7 +11,11 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
     db.select({ amount: count() }).from(schema.user),
     auth().api.getSession({ headers: getRequestHeaders() }),
   ]);
-  return { initialized: (row?.amount ?? 0) > 0, user: session?.user ?? null };
+  return {
+    initialized: env().OIDC_ONLY || (row?.amount ?? 0) > 0,
+    user: session?.user ?? null,
+    oidc: env().OIDC_ONLY ? { displayName: env().OIDC_DISPLAY_NAME } : null,
+  };
 });
 
 export const getIntegrationConfig = createServerFn({ method: "GET" })
