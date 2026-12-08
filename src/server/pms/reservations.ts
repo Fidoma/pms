@@ -40,6 +40,11 @@ export const reservationInputSchema = z.object({
 });
 
 export type ReservationInput = z.input<typeof reservationInputSchema>;
+export interface ReservationSource {
+  source: string;
+  externalId: string;
+  bookingNumber?: string;
+}
 export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
 const roomNumberCollator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
@@ -191,7 +196,7 @@ async function translateOverlap<T>(operation: () => Promise<T>): Promise<T> {
 const itemRows = (reservationId: string, items: z.output<typeof reservationItemInputSchema>[]) =>
   items.map((item, index) => ({ ...item, reservationId, position: index + 1 }));
 
-export async function createReservation(actor: string, input: ReservationInput) {
+export async function createReservation(actor: string, input: ReservationInput, source?: ReservationSource) {
   const values = reservationInputSchema.parse(input);
   await validateReferences(values);
   return translateOverlap(() =>
@@ -202,12 +207,14 @@ export async function createReservation(actor: string, input: ReservationInput) 
         .insert(schema.pmsReservations)
         .values({
           id,
-          bookingNumber: `PMS-${id.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+          bookingNumber: source?.bookingNumber ?? `PMS-${id.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
           contactId: values.contactId,
           roomId: first.roomId,
           arrivalDate: first.arrivalDate,
           departureDate: first.departureDate,
           note: first.description,
+          externalSource: source?.source,
+          externalId: source?.externalId,
         })
         .returning();
       await tx.insert(schema.pmsReservationItems).values(itemRows(row!.id, values.items));

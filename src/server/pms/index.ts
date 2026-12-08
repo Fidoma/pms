@@ -1,6 +1,14 @@
 /** Öffentliche Modulgrenze des Property-Management-Systems. */
 export { getPmsInvoice, listPmsInvoices } from "./billing.ts";
 export {
+  importReservation,
+  matchingCustomer,
+  reservationImportBookingNumber,
+  reservationImportInputSchema,
+  reservationImportOptions,
+  type ReservationImportInput,
+} from "./reservation-imports.ts";
+export {
   createRoom,
   listRooms,
   RoomError,
@@ -22,6 +30,7 @@ export {
   updateReservation,
   type Reservation,
   type ReservationInput,
+  type ReservationSource,
 } from "./reservations.ts";
 export {
   defaultScheduleRange,

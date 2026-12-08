@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiV1ReservationImportsRouteImport } from './routes/api/v1/reservation-imports'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ReservationImportsRoute = ApiV1ReservationImportsRouteImport.update({
+  id: '/api/v1/reservation-imports',
+  path: '/api/v1/reservation-imports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/reservation-imports': typeof ApiV1ReservationImportsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/reservation-imports': typeof ApiV1ReservationImportsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,21 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/reservation-imports': typeof ApiV1ReservationImportsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/setup' | '/api/auth/$'
+  fullPaths:
+    '/' | '/login' | '/setup' | '/api/auth/$' | '/api/v1/reservation-imports'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/setup' | '/api/auth/$'
-  id: '__root__' | '/' | '/login' | '/setup' | '/api/auth/$'
+  to: '/' | '/login' | '/setup' | '/api/auth/$' | '/api/v1/reservation-imports'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/setup'
+    | '/api/auth/$'
+    | '/api/v1/reservation-imports'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +83,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   SetupRoute: typeof SetupRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiV1ReservationImportsRoute: typeof ApiV1ReservationImportsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +116,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/reservation-imports': {
+      id: '/api/v1/reservation-imports'
+      path: '/api/v1/reservation-imports'
+      fullPath: '/api/v1/reservation-imports'
+      preLoaderRoute: typeof ApiV1ReservationImportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +131,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   SetupRoute: SetupRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiV1ReservationImportsRoute: ApiV1ReservationImportsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

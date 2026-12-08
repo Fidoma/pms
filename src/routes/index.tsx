@@ -34,7 +34,7 @@ import {
 import styles from "../styles/pms-schedule.css?url";
 import { getAuthState, getIntegrationConfig } from "../server/functions/auth.ts";
 import { authClient } from "../lib/auth-client.ts";
-const searchSchema = z.object({ start: z.string().optional(), end: z.string().optional() });
+const searchSchema = z.object({ start: z.string().optional(), end: z.string().optional(), reservation: z.uuid().optional() });
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     const state = await getAuthState();
@@ -65,6 +65,7 @@ type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
 type Invoice = Awaited<ReturnType<typeof getPmsInvoiceDetails>>;
 function SchedulePage() {
   const { schedule, options, reservations, rooms: allRooms, invoices, tourism, tourismPeriod, integration } = Route.useLoaderData();
+  const search = Route.useSearch();
   const router = useRouter();
   const cancel = useServerFn(cancelPmsReservation);
   const createInvoice = useServerFn(createPmsReservationInvoice);
@@ -76,7 +77,7 @@ function SchedulePage() {
   const [selection, setSelection] = useState<ScheduleSelection | null>(null);
   const [creatingReservation, setCreatingReservation] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
-  const [selectedReservationId, setSelectedReservationId] = useState<string | null>(null);
+  const [selectedReservationId, setSelectedReservationId] = useState<string | null>(search.reservation ?? null);
   const [editingReservation, setEditingReservation] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [editingRoom, setEditingRoom] = useState(false);

@@ -10,6 +10,7 @@ const schema = z.object({
     .transform((value) => value?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [])
     .pipe(z.array(z.string().url())),
   PMS_SETUP_CODE: z.string().min(8),
+  PMS_INTEGRATION_TOKEN: z.string().min(32),
   HABEN_API_URL: z.string().url(),
   HABEN_API_HOST: z
     .string()

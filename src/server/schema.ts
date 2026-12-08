@@ -95,11 +95,16 @@ export const pmsReservations = pgTable("pms_reservations", {
   note: text("note").notNull().default(""),
   invoiceSyncPending: boolean("invoice_sync_pending").notNull().default(false),
   invoiceSyncError: text("invoice_sync_error"),
+  /** Herkunft einer idempotent übernommenen Reservierung, etwa webmail */
+  externalSource: text("external_source"),
+  /** Kennung in der Quelle, bei Webmail die Message-ID */
+  externalId: text("external_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   canceledAt: timestamp("canceled_at", { withTimezone: true }),
 }, (table) => [
   uniqueIndex("pms_reservations_booking_number_unique").on(table.bookingNumber),
+  uniqueIndex("pms_reservations_external_unique").on(table.externalSource, table.externalId),
   index("pms_reservations_room_period").on(table.roomId, table.arrivalDate, table.departureDate),
   index("pms_reservations_contact").on(table.contactId),
   check("pms_reservations_period", sql`${table.departureDate} > ${table.arrivalDate}`),
