@@ -1,5 +1,11 @@
 import { createHabenInvoice, getHabenInvoice, listHabenInvoices, updateHabenInvoice } from "../haben-api.ts";
 
+const germanDayAndMonth = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}`;
+
+/** Kompakter Leistungszeitraum: Das Jahr steht nur am Abreisedatum. */
+export const pmsInvoicePeriod = (arrivalDate: string, departureDate: string) =>
+  `${germanDayAndMonth(arrivalDate)} – ${germanDayAndMonth(departureDate)}.${departureDate.slice(0, 4)}`;
+
 export const listPmsInvoices = listHabenInvoices;
 export const getPmsInvoice = getHabenInvoice;
 

@@ -84,15 +84,22 @@ export interface HabenInvoiceDraftInput {
 type Page<T> = { data: T[]; total: number };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${env().HABEN_API_URL.replace(/\/$/, "")}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${env().HABEN_API_TOKEN}`,
-      ...(env().HABEN_API_HOST ? { Host: env().HABEN_API_HOST } : {}),
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...init?.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${env().HABEN_API_URL.replace(/\/$/, "")}${path}`, {
+      ...init,
+      signal: init?.signal ?? AbortSignal.timeout(5_000),
+      headers: {
+        Authorization: `Bearer ${env().HABEN_API_TOKEN}`,
+        ...(env().HABEN_API_HOST ? { Host: env().HABEN_API_HOST } : {}),
+        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch (error) {
+    console.error("Haben-API ist nicht erreichbar", error);
+    throw new UserError("Haben ist derzeit nicht erreichbar. Bitte starte Haben und versuche es erneut.");
+  }
   if (!response.ok) {
     let message = `Haben-API antwortet mit ${response.status}.`;
     try {

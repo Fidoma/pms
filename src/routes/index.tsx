@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useState } from "react";
 import { z } from "zod";
@@ -59,8 +59,26 @@ export const Route = createFileRoute("/")({
     return { schedule, options, reservations, rooms, invoices, tourism, tourismPeriod, integration };
   },
   head: () => ({ meta: [{ title: "Belegungsplan · PMS" }], links: [{ rel: "stylesheet", href: styles }] }),
+  errorComponent: PmsLoadError,
   component: SchedulePage,
 });
+
+function PmsLoadError({ error, reset }: ErrorComponentProps) {
+  const message = errorMessage(error);
+  const habenUnavailable = message.startsWith("Haben ist derzeit nicht erreichbar.");
+  return (
+    <section className="auth-page">
+      <div className="card auth-card stack" role="alert">
+        <h1>{habenUnavailable ? "Haben nicht erreichbar" : "PMS konnte nicht geladen werden"}</h1>
+        <p className="muted">
+          {habenUnavailable ? message : "Beim Laden des PMS ist ein Fehler aufgetreten. Details stehen im Server-Log."}
+        </p>
+        <button className="btn btn-primary" type="button" onClick={reset}>Erneut versuchen</button>
+      </div>
+    </section>
+  );
+}
+
 type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
 type Invoice = Awaited<ReturnType<typeof getPmsInvoiceDetails>>;
 function SchedulePage() {

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withActor } from "../actor.ts";
 import { db, schema } from "./database.ts";
 import { UserError } from "../errors.ts";
-import { createPmsInvoiceDraft, getPmsInvoice, updatePmsInvoiceDraft } from "./billing.ts";
+import { createPmsInvoiceDraft, getPmsInvoice, pmsInvoicePeriod, updatePmsInvoiceDraft } from "./billing.ts";
 import { activeHostArticles, activeHostCustomers, hostArticles, hostContacts } from "./host-data.ts";
 import { getPmsSettings } from "./settings.ts";
 import { listRooms } from "./rooms.ts";
@@ -278,8 +278,6 @@ export async function cancelReservation(actor: string, id: string): Promise<void
   });
 }
 
-const germanDate = (value: string) => `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
-
 function invoiceDraftInput(reservation: Reservation) {
   if (reservation.items.length === 0) throw new ReservationError("Die Reservierung enthält keine Positionen.");
   const serviceFrom = reservation.items.map((item) => item.arrivalDate).sort()[0]!;
@@ -288,7 +286,7 @@ function invoiceDraftInput(reservation: Reservation) {
     const detail = [
       `Zimmer ${item.roomNumber}${item.roomName ? ` (${item.roomName})` : ""}`,
       `${item.occupancy} ${item.occupancy === 1 ? "Person" : "Personen"}`,
-      `${germanDate(item.arrivalDate)} – ${germanDate(item.departureDate)}`,
+      pmsInvoicePeriod(item.arrivalDate, item.departureDate),
       item.description,
     ]
       .filter(Boolean)

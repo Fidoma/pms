@@ -12,7 +12,10 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#16211c" },
       { title: "PMS" },
     ],
-    links: [{ rel: "stylesheet", href: styles }],
+    links: [
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "stylesheet", href: styles },
+    ],
   }),
   component: () => <Document><Outlet /></Document>,
 });

@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 let server: Server;
 let received: { authorization: string | undefined; method: string | undefined; path: string | undefined; body: Record<string, unknown> } | undefined;
@@ -35,6 +35,19 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
 
 describe("Haben-Anbindung", () => {
+  it("meldet eine nicht erreichbare Haben-API verständlich", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("fetch failed"));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { listHabenContacts } = await import("./haben-api.ts");
+      await expect(listHabenContacts()).rejects.toThrow("Haben ist derzeit nicht erreichbar. Bitte starte Haben und versuche es erneut.");
+      expect(errorLog).toHaveBeenCalledWith("Haben-API ist nicht erreichbar", expect.any(TypeError));
+    } finally {
+      fetchMock.mockRestore();
+      errorLog.mockRestore();
+    }
+  });
+
   it("legt einen idempotenten Rechnungsentwurf zur Reservierung an", async () => {
     const { createHabenInvoice } = await import("./haben-api.ts");
     await createHabenInvoice({
