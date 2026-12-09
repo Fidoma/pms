@@ -83,6 +83,13 @@ export const pmsRoomRates = pgTable("pms_room_rates", {
   check("pms_room_rates_unit_price", sql`${table.unitPrice} between 0 and 999999999`),
 ]);
 
+/** Unveränderliches Protokoll bestätigter Zimmerreinigungen. */
+export const pmsRoomCleanings = pgTable("pms_room_cleanings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roomId: uuid("room_id").notNull().references(() => pmsRooms.id, { onDelete: "cascade" }),
+  cleanedAt: timestamp("cleaned_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("pms_room_cleanings_room_time").on(table.roomId, table.cleanedAt)]);
+
 export const pmsReservations = pgTable("pms_reservations", {
   id: uuid("id").primaryKey().defaultRandom(),
   bookingNumber: text("booking_number").notNull(),

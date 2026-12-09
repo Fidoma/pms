@@ -1,11 +1,11 @@
-import { asc, eq, isNull } from "drizzle-orm";
+import { asc, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../actor.ts";
 import { db, schema } from "./database.ts";
 import { isUniqueViolation, UserError } from "../errors.ts";
 
 export type RoomRate = Pick<typeof schema.pmsRoomRates.$inferSelect, "id" | "occupancy" | "unitPrice">;
-export type Room = typeof schema.pmsRooms.$inferSelect & { rates: RoomRate[] };
+export type Room = typeof schema.pmsRooms.$inferSelect & { rates: RoomRate[]; lastCleanedAt: Date | null };
 
 export class RoomError extends UserError {}
 
@@ -37,9 +37,10 @@ const roomNumberCollator = new Intl.Collator("de", { numeric: true, sensitivity:
 
 /** Aktive Zimmer zuerst, innerhalb der Gruppen nach natürlich gelesener Zimmernummer */
 export async function listRooms({ archived = false }: { archived?: boolean } = {}): Promise<Room[]> {
-  const [rows, rates] = await Promise.all([
+  const [rows, rates, cleanings] = await Promise.all([
     db.select().from(schema.pmsRooms).where(archived ? undefined : isNull(schema.pmsRooms.archivedAt)).orderBy(asc(schema.pmsRooms.archivedAt)),
     db.select().from(schema.pmsRoomRates).orderBy(asc(schema.pmsRoomRates.occupancy)),
+    db.select().from(schema.pmsRoomCleanings).orderBy(desc(schema.pmsRoomCleanings.cleanedAt)),
   ]);
   const ratesByRoom = new Map<string, RoomRate[]>();
   for (const rate of rates) {
@@ -47,7 +48,11 @@ export async function listRooms({ archived = false }: { archived?: boolean } = {
     roomRates.push({ id: rate.id, occupancy: rate.occupancy, unitPrice: rate.unitPrice });
     ratesByRoom.set(rate.roomId, roomRates);
   }
-  return rows.map((room) => ({ ...room, rates: ratesByRoom.get(room.id) ?? [] })).sort((left, right) => {
+  const lastCleaningByRoom = new Map<string, Date>();
+  for (const cleaning of cleanings) {
+    if (!lastCleaningByRoom.has(cleaning.roomId)) lastCleaningByRoom.set(cleaning.roomId, cleaning.cleanedAt);
+  }
+  return rows.map((room) => ({ ...room, rates: ratesByRoom.get(room.id) ?? [], lastCleanedAt: lastCleaningByRoom.get(room.id) ?? null })).sort((left, right) => {
     const archiveOrder = Number(Boolean(left.archivedAt)) - Number(Boolean(right.archivedAt));
     return archiveOrder || roomNumberCollator.compare(left.number, right.number);
   });
@@ -72,7 +77,7 @@ export async function createRoom(actor: string, input: RoomInput): Promise<Room>
         .insert(schema.pmsRoomRates)
         .values(rates.map((rate) => ({ ...rate, roomId: row!.id })))
         .returning({ id: schema.pmsRoomRates.id, occupancy: schema.pmsRoomRates.occupancy, unitPrice: schema.pmsRoomRates.unitPrice });
-      return { ...row!, rates: insertedRates };
+      return { ...row!, rates: insertedRates, lastCleanedAt: null };
     });
   });
 }
@@ -93,7 +98,13 @@ export async function updateRoom(actor: string, id: string, input: RoomInput): P
         .insert(schema.pmsRoomRates)
         .values(rates.map((rate) => ({ ...rate, roomId: id })))
         .returning({ id: schema.pmsRoomRates.id, occupancy: schema.pmsRoomRates.occupancy, unitPrice: schema.pmsRoomRates.unitPrice });
-      return { ...updated, rates: insertedRates };
+      const [lastCleaning] = await tx
+        .select({ cleanedAt: schema.pmsRoomCleanings.cleanedAt })
+        .from(schema.pmsRoomCleanings)
+        .where(eq(schema.pmsRoomCleanings.roomId, id))
+        .orderBy(desc(schema.pmsRoomCleanings.cleanedAt))
+        .limit(1);
+      return { ...updated, rates: insertedRates, lastCleanedAt: lastCleaning?.cleanedAt ?? null };
     });
   });
   if (!row) throw new RoomError("Zimmer nicht gefunden.");
@@ -114,8 +125,15 @@ export async function setRoomArchived(actor: string, id: string, archived: boole
 
 /** Ändert den kompakten Zimmerstatus im Belegungsplan. */
 export async function setRoomCleaningStatus(actor: string, id: string, status: "clean" | "dirty"): Promise<void> {
-  const [row] = await withActor(actor, (tx) =>
-    tx.update(schema.pmsRooms).set({ cleaningStatus: status, updatedAt: new Date() }).where(eq(schema.pmsRooms.id, id)).returning({ id: schema.pmsRooms.id }),
-  );
+  const [row] = await withActor(actor, async (tx) => {
+    const now = new Date();
+    const rows = await tx
+      .update(schema.pmsRooms)
+      .set({ cleaningStatus: status, updatedAt: now })
+      .where(eq(schema.pmsRooms.id, id))
+      .returning({ id: schema.pmsRooms.id });
+    if (rows[0] && status === "clean") await tx.insert(schema.pmsRoomCleanings).values({ roomId: id, cleanedAt: now });
+    return rows;
+  });
   if (!row) throw new RoomError("Zimmer nicht gefunden.");
 }

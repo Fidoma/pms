@@ -1,7 +1,7 @@
 import { formatEuro } from "../../lib/money.ts";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, formatRoomCleaning } from "../../lib/format.ts";
 import { getRoomStatistics } from "../../server/functions/pms.ts";
 
 type Room = {
@@ -10,6 +10,7 @@ type Room = {
   name: string;
   capacity: number;
   cleaningStatus: "clean" | "dirty";
+  lastCleanedAt: Date | null;
   archivedAt: Date | null;
   rates: { occupancy: number; unitPrice: number }[];
 };
@@ -34,6 +35,7 @@ export function RoomDashboard({
   onArchive,
   onReservation,
   onCleaningStatus,
+  today,
 }: {
   room: Room;
   busy: boolean;
@@ -41,6 +43,7 @@ export function RoomDashboard({
   onArchive: () => void;
   onReservation: (id: string) => void;
   onCleaningStatus: (status: "clean" | "dirty") => void;
+  today: string;
 }) {
   const loadStatistics = useServerFn(getRoomStatistics);
   const [period, setPeriod] = useState<Period>("current-year");
@@ -135,7 +138,7 @@ export function RoomDashboard({
         <div className="room-dashboard-section-head">
           <div>
             <h3 id="room-cleaning-title">Zimmerstatus</h3>
-            <p className="small muted">Housekeeping-Status direkt aktualisieren.</p>
+            <p className="small muted">{formatRoomCleaning(room.lastCleanedAt, today)}</p>
           </div>
           <div className="segmented room-cleaning-actions">
             <button
@@ -144,7 +147,7 @@ export function RoomDashboard({
               aria-pressed={room.cleaningStatus === "clean"}
               onClick={() => onCleaningStatus("clean")}
             >
-              Sauber
+              Jetzt gereinigt
             </button>
             <button
               type="button"

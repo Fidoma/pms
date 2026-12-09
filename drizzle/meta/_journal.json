@@ -43,6 +43,13 @@
       "when": 1796678238107,
       "tag": "0005_purple_sir_ram",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796809425012,
+      "tag": "0006_room_cleaning_log",
+      "breakpoints": true
     }
   ]
 }

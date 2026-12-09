@@ -16,7 +16,7 @@ import { RoomForm } from "../components/pms/RoomForm.tsx";
 import { ScheduleToolbar, reservationReference } from "../components/pms/ScheduleToolbar.tsx";
 import { SideDialog } from "../components/pms/SideDialog.tsx";
 import { TourismStatistics } from "../components/pms/TourismStatistics.tsx";
-import { errorMessage } from "../lib/format.ts";
+import { errorMessage, formatRoomCleaning } from "../lib/format.ts";
 import type { Notice } from "../lib/use-action.ts";
 import {
   archiveRoom,
@@ -35,6 +35,8 @@ import styles from "../styles/pms-schedule.css?url";
 import { getAuthState, getIntegrationConfig } from "../server/functions/auth.ts";
 import { authClient } from "../lib/auth-client.ts";
 const searchSchema = z.object({ start: z.string().optional(), end: z.string().optional(), reservation: z.uuid().optional() });
+const berlinDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+const roomNumberCollator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     const state = await getAuthState();
@@ -46,6 +48,7 @@ export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const now = new Date();
+    const currentDay = berlinDay();
     const tourismPeriod = { year: now.getFullYear(), month: now.getMonth() + 1 };
     const [schedule, options, reservations, rooms, invoices, tourism, integration] = await Promise.all([
       getReservationSchedule({ data: { start: deps.start, end: deps.end } }),
@@ -56,7 +59,7 @@ export const Route = createFileRoute("/")({
       getPmsTourismReport({ data: tourismPeriod }),
       getIntegrationConfig(),
     ]);
-    return { schedule, options, reservations, rooms, invoices, tourism, tourismPeriod, integration };
+    return { schedule, options, reservations, rooms, invoices, tourism, tourismPeriod, integration, currentDay };
   },
   head: () => ({ meta: [{ title: "Belegungsplan · PMS" }], links: [{ rel: "stylesheet", href: styles }] }),
   errorComponent: PmsLoadError,
@@ -82,7 +85,7 @@ function PmsLoadError({ error, reset }: ErrorComponentProps) {
 type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
 type Invoice = Awaited<ReturnType<typeof getPmsInvoiceDetails>>;
 function SchedulePage() {
-  const { schedule, options, reservations, rooms: allRooms, invoices, tourism, tourismPeriod, integration } = Route.useLoaderData();
+  const { schedule, options, reservations, rooms: allRooms, invoices, tourism, tourismPeriod, integration, currentDay } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
   const cancel = useServerFn(cancelPmsReservation);
@@ -111,6 +114,18 @@ function SchedulePage() {
   const selectedReservation = reservations.find((reservation) => reservation.id === selectedReservationId) ?? null;
   const selectedInvoice = selectedReservation?.invoiceId ? invoices.find((invoice) => invoice.id === selectedReservation.invoiceId) : undefined;
   const selectedRoom = allRooms.find((room) => room.id === selectedRoomId) ?? null;
+  const occupiedRoomIds = new Set(
+    reservations
+      .filter((reservation) => reservation.status === "confirmed")
+      .flatMap((reservation) => reservation.items)
+      .filter((item) => item.arrivalDate <= currentDay && item.departureDate > currentDay)
+      .map((item) => item.roomId),
+  );
+  const urgentRoomOrder = (left: (typeof allRooms)[number], right: (typeof allRooms)[number]) => {
+    const occupiedOrder = Number(occupiedRoomIds.has(right.id)) - Number(occupiedRoomIds.has(left.id));
+    const cleaningOrder = (left.lastCleanedAt ? new Date(left.lastCleanedAt).getTime() : 0) - (right.lastCleanedAt ? new Date(right.lastCleanedAt).getTime() : 0);
+    return occupiedOrder || cleaningOrder || roomNumberCollator.compare(left.number, right.number);
+  };
   const openReservation = useCallback((reservationId: string) => {
     setEditingReservation(false);
     setSelectedReservationId(reservationId);
@@ -177,6 +192,10 @@ function SchedulePage() {
     try {
       await setRoomStatus({ data: { id: roomId, status } });
       await router.invalidate();
+      if (status === "clean") {
+        const room = allRooms.find((candidate) => candidate.id === roomId);
+        setNotice({ tone: "ok", text: `Reinigung für Zimmer ${room?.number ?? ""} protokolliert.`.trim() });
+      }
     } catch (cause) {
       setNotice({ tone: "danger", text: errorMessage(cause) });
     } finally {
@@ -237,10 +256,10 @@ function SchedulePage() {
         <h2 id="room-status-title">Zimmerstatus</h2>
         <div className="room-status-columns">
           {[
-            { title: "Sauber", status: "clean" as const, next: "dirty" as const, action: "Zu reinigen" },
-            { title: "Zu reinigen", status: "dirty" as const, next: "clean" as const, action: "Sauber" },
+            { title: "Sauber", status: "clean" as const },
+            { title: "Zu reinigen", status: "dirty" as const },
           ].map((group) => {
-            const groupedRooms = allRooms.filter((room) => !room.archivedAt && room.cleaningStatus === group.status);
+            const groupedRooms = allRooms.filter((room) => !room.archivedAt && room.cleaningStatus === group.status).sort(urgentRoomOrder);
             return (
               <div className="room-status-group" key={group.status}>
                 <h3>
@@ -248,16 +267,33 @@ function SchedulePage() {
                 </h3>
                 <div className="room-status-list">
                   {groupedRooms.map((room) => (
-                    <button
-                      type="button"
-                      key={room.id}
-                      disabled={pendingRoomStatus === room.id}
-                      title={`Als „${group.action}“ markieren`}
-                      onClick={() => void changeRoomStatus(room.id, group.next)}
-                    >
-                      <span>Zimmer {room.number}</span>
-                      <span aria-hidden="true">{group.status === "clean" ? "→" : "←"}</span>
-                    </button>
+                    <div className="room-status-entry" key={room.id}>
+                      <button type="button" className="room-status-room" onClick={() => openRoom(room.id)}>
+                        <strong>Zimmer {room.number}</strong>
+                        <span>{occupiedRoomIds.has(room.id) ? "Belegt · " : ""}{formatRoomCleaning(room.lastCleanedAt, currentDay)}</span>
+                      </button>
+                      <div className="room-status-actions">
+                        <button
+                          type="button"
+                          className="room-cleaned"
+                          disabled={pendingRoomStatus === room.id}
+                          title="Reinigung jetzt protokollieren"
+                          onClick={() => void changeRoomStatus(room.id, "clean")}
+                        >
+                          ✓ Gereinigt
+                        </button>
+                        {group.status === "clean" && (
+                          <button
+                            type="button"
+                            disabled={pendingRoomStatus === room.id}
+                            title="Als zu reinigen markieren"
+                            onClick={() => void changeRoomStatus(room.id, "dirty")}
+                          >
+                            Zu reinigen
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                   {groupedRooms.length === 0 && <p className="muted small">Keine Zimmer</p>}
                 </div>
@@ -370,6 +406,7 @@ function SchedulePage() {
               onEdit={() => setEditingRoom(true)}
               onArchive={() => void changeRoomArchive(selectedRoom.id, true)}
               onCleaningStatus={(status) => void changeRoomStatus(selectedRoom.id, status)}
+              today={currentDay}
               onReservation={(reservationId) => {
                 setSelectedRoomId(null);
                 openReservation(reservationId);

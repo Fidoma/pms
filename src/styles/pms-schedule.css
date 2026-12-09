@@ -27,8 +27,15 @@
 .room-status-group h3 { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 13px; }
 .room-status-group h3 span { color: var(--muted); font-weight: 500; }
 .room-status-list { display: grid; gap: 4px; }
-.room-status-list button { display: flex; min-height: 34px; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--ground); cursor: pointer; }
-.room-status-list button:hover { border-color: var(--line-strong); }
+.room-status-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--ground); }
+.room-status-room { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 4px; border: 0; color: var(--ink); background: transparent; text-align: left; cursor: pointer; }
+.room-status-room:hover strong { color: var(--accent-ink); }
+.room-status-room span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.room-status-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.room-status-actions button { min-height: 30px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); font-size: 11px; cursor: pointer; }
+.room-status-actions button:hover:not(:disabled) { border-color: var(--line-strong); }
+.room-status-actions .room-cleaned { border-color: var(--accent); color: var(--accent-ink); }
+.room-status-actions button:disabled { opacity: .55; cursor: default; }
 .room-status-list p { margin: 4px 0; }
 
 .room-dashboard { display: grid; gap: 20px; }
@@ -254,6 +261,8 @@
   .reservation-scheduler-card { border-radius: 8px; }
   .schedule-legend { gap: 8px 12px; }
   .room-status-columns { grid-template-columns: 1fr; }
+  .room-status-entry { grid-template-columns: 1fr; }
+  .room-status-actions { justify-content: flex-start; }
   .room-dashboard-summary { align-items: flex-start; }
   .room-dashboard-actions { align-items: flex-end; flex-direction: column-reverse; }
   .room-period { grid-template-columns: 1fr; }
