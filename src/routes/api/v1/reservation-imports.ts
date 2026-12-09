@@ -7,7 +7,7 @@ import { importReservation, reservationImportOptions } from "../../../server/pms
 
 function authorized(request: Request): boolean {
   const provided = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const expected = env().PMS_INTEGRATION_TOKEN;
+  const expected = env().PMS_INTEGRATION_TOKEN!;
   const left = Buffer.from(provided);
   const right = Buffer.from(expected);
   return left.length === right.length && timingSafeEqual(left, right);
@@ -16,7 +16,7 @@ function authorized(request: Request): boolean {
 const jsonError = (message: string, status: number) => Response.json({ error: message }, { status });
 
 async function handle(request: Request, action: () => Promise<Response>) {
-  if (!authorized(request)) return jsonError("Nicht autorisiert.", 401);
+  if (env().AUTH_ENABLED && !authorized(request)) return jsonError("Nicht autorisiert.", 401);
   try {
     return await action();
   } catch (error) {

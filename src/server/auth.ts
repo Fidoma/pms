@@ -13,9 +13,9 @@ function createAuth() {
   const config = env();
   const oidcOnly = config.OIDC_ONLY;
   return betterAuth({
-    baseURL: config.BETTER_AUTH_URL,
-    trustedOrigins: [...new Set([config.BETTER_AUTH_URL, ...config.BETTER_AUTH_TRUSTED_ORIGINS])],
-    secret: config.BETTER_AUTH_SECRET,
+    baseURL: config.BETTER_AUTH_URL!,
+    trustedOrigins: [...new Set([config.BETTER_AUTH_URL!, ...config.BETTER_AUTH_TRUSTED_ORIGINS])],
+    secret: config.BETTER_AUTH_SECRET!,
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: { enabled: !oidcOnly, minPasswordLength: 12 },
     rateLimit: { enabled: true, window: 60, max: 20 },
@@ -41,7 +41,7 @@ function createAuth() {
         if (oidcOnly) throw new Error("Die lokale Kontoanlage ist im OIDC-Betrieb deaktiviert.");
         const [row] = await db.select({ amount: count() }).from(schema.user);
         if ((row?.amount ?? 0) > 0) throw new Error("Das PMS ist bereits eingerichtet.");
-        if (context.headers?.get("x-pms-setup-code") !== env().PMS_SETUP_CODE) throw new Error("Der Einrichtungscode stimmt nicht.");
+        if (context.headers?.get("x-pms-setup-code") !== env().PMS_SETUP_CODE!) throw new Error("Der Einrichtungscode stimmt nicht.");
       }),
     },
     databaseHooks: {
@@ -59,5 +59,6 @@ export function auth() {
 }
 
 export function handleAuth(request: Request) {
+  if (!env().AUTH_ENABLED) return new Response("Not Found", { status: 404 });
   return auth().handler(request);
 }

@@ -184,10 +184,10 @@ function SchedulePage() {
         onHotelStatistics={() => setShowingHotelStatistics(true)}
         onTourismStatistics={() => setShowingTourismStatistics(true)}
         habenUrl={integration.habenUrl}
-        onLogout={async () => {
+        onLogout={integration.authenticationEnabled ? async () => {
           await authClient.signOut();
           await router.navigate({ to: "/login" });
-        }}
+        } : undefined}
       />
       <NoticeBanner notice={notice} />
       {schedule.rooms.length === 0 ? (

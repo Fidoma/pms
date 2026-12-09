@@ -1,8 +1,9 @@
 # Fidoma PMS
 
 Eigenständiges Property-Management-System für Zimmer, Reservierungen, Housekeeping,
-Belegungsplan und Tourismusstatistik. Das PMS hat eine eigene Datenbank und Anmeldung.
-Es greift ausschließlich über die versionierte REST-API auf Haben zu.
+Belegungsplan und Tourismusstatistik. Das PMS hat eine eigene Datenbank und kann mit
+oder ohne Anmeldung betrieben werden. Es greift ausschließlich über die versionierte
+REST-API auf Haben zu.
 
 Die Anzahl einer Reservierungsposition wird zunächst aus Anreise und Abreise berechnet
 und kann für Pauschalen vor dem Erstellen des Rechnungsentwurfs geändert werden.
@@ -34,24 +35,35 @@ Zahlungsabgleich bleiben in Haben.
 
 ```sh
 cp .env.example .env
-openssl rand -base64 32   # als BETTER_AUTH_SECRET in .env eintragen
 docker compose up --build
 ```
 
-Das PMS ist danach unter <http://localhost:3300> erreichbar. Beim ersten Aufruf wird
-mit `PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt.
+Das PMS ist danach unter <http://localhost:3300> erreichbar. Für den lokalen Betrieb
+ohne Anmeldung bleibt `AUTH_ENABLED=false`. Die Oberfläche, Server-Funktionen und der
+Reservierungsimport unter `/api/v1/reservation-imports` sind dann ohne PMS-Zugangsdaten
+erreichbar. Deshalb sollte der Port nur im vertrauenswürdigen Heimnetz freigegeben und
+nicht direkt ins Internet veröffentlicht werden. `HABEN_API_TOKEN` bleibt erforderlich,
+weil damit das PMS auf die separat geschützte Haben-API zugreift.
 
-Alternativ übernimmt ein zentraler OpenID-Connect-Anbieter die Anmeldung. Mit
-`OIDC_ONLY=true` sowie Discovery-URL, Client-ID und Client-Geheimnis aus
+Mit `AUTH_ENABLED=true` wird die bisherige Anmeldung aktiviert. Dann müssen
+`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PMS_SETUP_CODE` und
+`PMS_INTEGRATION_TOKEN` gesetzt sein. Ein Geheimnis kann beispielsweise mit
+`openssl rand -base64 32` erzeugt werden. Beim ersten Aufruf wird mit
+`PMS_SETUP_CODE` das unabhängige PMS-Konto angelegt; der Reservierungsimport erwartet
+`PMS_INTEGRATION_TOKEN` als Bearer-Token.
+
+Bei aktivierter Authentifizierung kann alternativ ein zentraler OpenID-Connect-Anbieter
+die Anmeldung übernehmen. Mit `OIDC_ONLY=true` sowie Discovery-URL, Client-ID und Client-Geheimnis aus
 `.env.example` sind lokale Anmeldung und Einrichtung deaktiviert. Das PMS kennt
 keine Rollen: Jedes beim Anbieter zugelassene Konto hat vollständigen PMS-Zugriff.
 Der Callback lautet
 `http://localhost:3300/api/auth/oauth2/callback/pocket-id`.
 
-Für Tests im lokalen Netzwerk kann `PMS_BIND_ADDRESS=0.0.0.0` gesetzt werden. Dann
-ist die App über `http://<IP-DES-RECHNERS>:3300` erreichbar; `BETTER_AUTH_URL` muss
-auf dieselbe Netzwerkadresse zeigen. Zusätzliche lokale Adressen werden kommasepariert
-in `BETTER_AUTH_TRUSTED_ORIGINS` eingetragen, beispielsweise
+Für den Zugriff im lokalen Netzwerk kann `PMS_BIND_ADDRESS=0.0.0.0` gesetzt werden.
+Dann ist die App über `http://<IP-DES-RECHNERS>:3300` erreichbar. Bei aktivierter
+Authentifizierung muss `BETTER_AUTH_URL` auf dieselbe Netzwerkadresse zeigen.
+Zusätzliche lokale Adressen werden kommasepariert in
+`BETTER_AUTH_TRUSTED_ORIGINS` eingetragen, beispielsweise
 `http://localhost:3300,http://192.168.2.73:3300`.
 
 Beim lokalen Docker-Betrieb verbindet sich PMS über das interne
@@ -104,7 +116,7 @@ Rechnungen bleiben in Haben; ihre IDs werden als externe Referenzen erhalten.
 
 - `src/server/pms`: Fachlogik und eigene PMS-Tabellen
 - `src/server/haben-api.ts`: einzige fachliche Verbindung zu Haben
-- `src/server/auth.ts`: unabhängige Anmeldung
+- `src/server/auth.ts`: optional aktivierbare unabhängige Anmeldung
 - `drizzle`: Migrationen ausschließlich der PMS-Datenbank
 - `scripts/import-from-haben.ts`: einmalige Übernahme aus der bisherigen Datenbank
 

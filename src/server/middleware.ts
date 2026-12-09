@@ -1,7 +1,26 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { auth } from "./auth.ts";
+import { env } from "./env.ts";
 import { safeMessage } from "./errors.ts";
+
+export const localUser: {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+} = {
+  id: "local",
+  name: "Lokaler Zugriff",
+  email: "local@pms.invalid",
+  emailVerified: true,
+  image: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+};
 
 export const documentNoCacheMiddleware = createMiddleware({ type: "request" }).server(async ({ next }) => {
   setResponseHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -10,6 +29,7 @@ export const documentNoCacheMiddleware = createMiddleware({ type: "request" }).s
 });
 
 export const authMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  if (!env().AUTH_ENABLED) return next({ context: { user: localUser } });
   try {
     const session = await auth().api.getSession({ headers: getRequestHeaders() });
     if (!session) {
