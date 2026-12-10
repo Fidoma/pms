@@ -1,0 +1,20 @@
+services:
+  db:
+    networks:
+      pms-services:
+        aliases:
+          - pms-database
+  app:
+    networks:
+      pms-services:
+      caddy-services:
+        aliases:
+          - pms-app
+
+networks:
+  pms-services:
+    external: true
+    name: pms-services
+  caddy-services:
+    external: true
+    name: caddy-services

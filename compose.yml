@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: pms
       POSTGRES_USER: pms
@@ -23,6 +24,7 @@ services:
     build:
       context: .
       dockerfile: Containerfile
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -51,8 +53,6 @@ services:
         aliases:
           - pms-app
       pocket-id:
-    ports:
-      - "${PMS_BIND_ADDRESS:-127.0.0.1}:${PMS_PORT:-3300}:3000"
 
 volumes:
   pms-db:
