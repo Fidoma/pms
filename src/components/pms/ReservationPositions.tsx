@@ -44,6 +44,19 @@ export function quantityFromDates(arrivalDate: string, departureDate: string): s
   return days > 0 ? String(days) : "";
 }
 
+export function duplicateLastPosition(positions: ReservationPositionDraft[]): ReservationPositionDraft[] {
+  const last = positions.at(-1);
+  if (!last || positions.length >= 100) return positions;
+
+  return [
+    ...positions,
+    {
+      ...last,
+      key: Math.max(0, ...positions.map((position) => position.key)) + 1,
+    },
+  ];
+}
+
 /** Dynamische Aufenthaltspositionen nach dem Interaktionsmuster der Rechnungspositionen. */
 export function ReservationPositions({
   positions,
@@ -83,6 +96,10 @@ export function ReservationPositions({
         description: "",
       },
     ]);
+  }
+
+  function duplicateLast() {
+    onChange(duplicateLastPosition(positions));
   }
 
   return (
@@ -284,6 +301,9 @@ export function ReservationPositions({
       <div className="actions">
         <button type="button" className="btn btn-dashed" disabled={disabled || positions.length >= 100} onClick={add}>
           <Icon name="plus" size={16} /> Position hinzufügen
+        </button>
+        <button type="button" className="btn" disabled={disabled || positions.length >= 100} onClick={duplicateLast}>
+          <Icon name="copy" size={16} /> Letzte Position duplizieren
         </button>
       </div>
       {pricePosition && (
