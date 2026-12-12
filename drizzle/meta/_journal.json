@@ -50,6 +50,13 @@
       "when": 1796809425012,
       "tag": "0006_room_cleaning_log",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797062971986,
+      "tag": "0007_pms_date_format",
+      "breakpoints": true
     }
   ]
 }

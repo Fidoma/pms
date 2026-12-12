@@ -1,9 +1,11 @@
 import type { ArticleOption } from "./ArticleSelectCombobox.tsx";
+import type { DateFormat } from "../../lib/format.ts";
 import { useState } from "react";
 import { Field } from "../Field.tsx";
 import { Icon } from "../Icon.tsx";
 import { ArticleSelectCombobox } from "./ArticleSelectCombobox.tsx";
 import { PriceKeypadDialog } from "./PriceKeypadDialog.tsx";
+import { FormattedDateInput } from "./FormattedDateInput.tsx";
 
 export interface ReservationPositionDraft {
   key: number;
@@ -63,6 +65,7 @@ export function ReservationPositions({
   rooms,
   articles,
   defaultArticle,
+  dateFormat,
   disabled,
   onChange,
 }: {
@@ -70,6 +73,7 @@ export function ReservationPositions({
   rooms: RoomOption[];
   articles: ArticleOption[];
   defaultArticle?: ArticleOption;
+  dateFormat: DateFormat;
   disabled: boolean;
   onChange: (positions: ReservationPositionDraft[]) => void;
 }) {
@@ -242,15 +246,13 @@ export function ReservationPositions({
           </Field>
           <Field label={<span className="reservation-position-label">Anreise</span>}>
             {(control) => (
-              <input
-                {...control}
-                aria-label={`Anreise Position ${index + 1}`}
-                type="date"
+              <FormattedDateInput
+                control={control}
+                label={`Anreise Position ${index + 1}`}
                 value={position.arrivalDate}
-                required
+                format={dateFormat}
                 disabled={disabled}
-                onChange={(event) => {
-                  const arrivalDate = event.target.value;
+                onChange={(arrivalDate) => {
                   update(position.key, { arrivalDate, quantity: quantityFromDates(arrivalDate, position.departureDate) });
                 }}
               />
@@ -258,15 +260,13 @@ export function ReservationPositions({
           </Field>
           <Field label={<span className="reservation-position-label">Abreise</span>}>
             {(control) => (
-              <input
-                {...control}
-                aria-label={`Abreise Position ${index + 1}`}
-                type="date"
+              <FormattedDateInput
+                control={control}
+                label={`Abreise Position ${index + 1}`}
                 value={position.departureDate}
-                required
+                format={dateFormat}
                 disabled={disabled}
-                onChange={(event) => {
-                  const departureDate = event.target.value;
+                onChange={(departureDate) => {
                   update(position.key, { departureDate, quantity: quantityFromDates(position.arrivalDate, departureDate) });
                 }}
               />

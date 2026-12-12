@@ -1,0 +1,1 @@
+ALTER TABLE "pms_settings" ADD COLUMN "date_format" text DEFAULT 'DD.MM.YYYY' NOT NULL;

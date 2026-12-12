@@ -50,6 +50,7 @@ export const verification = pgTable("verification", {
 export const pmsSettings = pgTable("pms_settings", {
   id: smallint("id").primaryKey().default(1),
   defaultArticleId: uuid("default_article_id"),
+  dateFormat: text("date_format", { enum: ["DD.MM.YYYY", "MM/DD/YYYY", "YYYY-MM-DD"] }).notNull().default("DD.MM.YYYY"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [check("pms_settings_single_row", sql`${table.id} = 1`)]);
 

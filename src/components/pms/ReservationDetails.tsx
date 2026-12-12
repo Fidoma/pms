@@ -1,5 +1,5 @@
 import { formatEuro, formatMillis } from "../../lib/money.ts";
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, type DateFormat } from "../../lib/format.ts";
 import type { getReservations } from "../../server/functions/pms.ts";
 
 type Reservation = Awaited<ReturnType<typeof getReservations>>[number];
@@ -10,6 +10,8 @@ const nights = (arrival: string, departure: string) => Math.round((Date.parse(`$
 export function ReservationDetails({
   reservation,
   billingStatus,
+  dateFormat,
+  editingDisabled,
   busy,
   onEdit,
   onInvoice,
@@ -17,6 +19,8 @@ export function ReservationDetails({
 }: {
   reservation: Reservation;
   billingStatus: string | null;
+  dateFormat: DateFormat;
+  editingDisabled: boolean;
   busy: boolean;
   onEdit: () => void;
   onInvoice: () => void;
@@ -78,7 +82,7 @@ export function ReservationDetails({
               {item.roomName ? ` · ${item.roomName}` : ""}
             </strong>
             <span>
-              {item.occupancy} {item.occupancy === 1 ? "Person" : "Personen"} · {formatDate(item.arrivalDate)} – {formatDate(item.departureDate)} ·{" "}
+              {item.occupancy} {item.occupancy === 1 ? "Person" : "Personen"} · {formatDate(item.arrivalDate, dateFormat)} – {formatDate(item.departureDate, dateFormat)} ·{" "}
               {nights(item.arrivalDate, item.departureDate)} Nächte
             </span>
             {item.articleDescription && (
@@ -92,7 +96,7 @@ export function ReservationDetails({
       </div>
       {reservation.status === "confirmed" && (
         <div className="actions">
-          <button type="button" className="btn btn-primary" onClick={onEdit}>
+          <button type="button" className="btn btn-primary" disabled={editingDisabled} onClick={onEdit}>
             Bearbeiten
           </button>
           <button type="button" className="btn" disabled={busy} onClick={onInvoice}>

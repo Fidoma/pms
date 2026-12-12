@@ -1,7 +1,7 @@
 import { formatEuro } from "../../lib/money.ts";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { formatDate, formatRoomCleaning } from "../../lib/format.ts";
+import { formatDate, formatRoomCleaning, type DateFormat } from "../../lib/format.ts";
 import { getRoomStatistics } from "../../server/functions/pms.ts";
 
 type Room = {
@@ -36,6 +36,7 @@ export function RoomDashboard({
   onReservation,
   onCleaningStatus,
   today,
+  dateFormat,
 }: {
   room: Room;
   busy: boolean;
@@ -44,6 +45,7 @@ export function RoomDashboard({
   onReservation: (id: string) => void;
   onCleaningStatus: (status: "clean" | "dirty") => void;
   today: string;
+  dateFormat: DateFormat;
 }) {
   const loadStatistics = useServerFn(getRoomStatistics);
   const [period, setPeriod] = useState<Period>("current-year");
@@ -132,13 +134,13 @@ export function RoomDashboard({
 
       {loading && <p className="muted room-dashboard-loading">Zimmerstatistik wird geladen …</p>}
       {error && <p className="notice danger">{error}</p>}
-      {!loading && statistics && <StatisticsContent statistics={statistics} onReservation={onReservation} />}
+      {!loading && statistics && <StatisticsContent statistics={statistics} onReservation={onReservation} dateFormat={dateFormat} />}
 
       <section className="room-dashboard-section" aria-labelledby="room-cleaning-title">
         <div className="room-dashboard-section-head">
           <div>
             <h3 id="room-cleaning-title">Zimmerstatus</h3>
-            <p className="small muted">{formatRoomCleaning(room.lastCleanedAt, today)}</p>
+            <p className="small muted">{formatRoomCleaning(room.lastCleanedAt, today, dateFormat)}</p>
           </div>
           <div className="segmented room-cleaning-actions">
             <button
@@ -164,7 +166,7 @@ export function RoomDashboard({
   );
 }
 
-function StatisticsContent({ statistics, onReservation }: { statistics: Statistics; onReservation: (id: string) => void }) {
+function StatisticsContent({ statistics, onReservation, dateFormat }: { statistics: Statistics; onReservation: (id: string) => void; dateFormat: DateFormat }) {
   const maxRevenue = Math.max(0, ...statistics.revenueSeries.map((point) => point.revenue));
   const maxCustomerRevenue = Math.max(0, ...statistics.topCustomers.map((customer) => customer.revenue));
   return (
@@ -267,7 +269,7 @@ function StatisticsContent({ statistics, onReservation }: { statistics: Statisti
                 <span>
                   <strong>{reservation.contactName}</strong>
                   <small>
-                    {formatDate(reservation.arrival)} – {formatDate(reservation.departure)}
+                    {formatDate(reservation.arrival, dateFormat)} – {formatDate(reservation.departure, dateFormat)}
                   </small>
                 </span>
                 <span className={`pill ${reservation.status === "canceled" ? "danger" : ""}`}>

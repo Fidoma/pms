@@ -166,6 +166,7 @@ export function ReservationForm({
             rooms={options.rooms}
             articles={options.articles}
             defaultArticle={defaultArticle}
+            dateFormat={options.dateFormat}
             disabled={busy}
             onChange={setPositions}
           />

@@ -270,7 +270,7 @@ function SchedulePage() {
                     <div className="room-status-entry" key={room.id}>
                       <button type="button" className="room-status-room" onClick={() => openRoom(room.id)}>
                         <strong>Zimmer {room.number}</strong>
-                        <span>{occupiedRoomIds.has(room.id) ? "Belegt · " : ""}{formatRoomCleaning(room.lastCleanedAt, currentDay)}</span>
+                        <span>{occupiedRoomIds.has(room.id) ? "Belegt · " : ""}{formatRoomCleaning(room.lastCleanedAt, currentDay, options.dateFormat)}</span>
                       </button>
                       <div className="room-status-actions">
                         <button
@@ -363,6 +363,8 @@ function SchedulePage() {
             <ReservationDetails
               reservation={selectedReservation}
               billingStatus={selectedInvoice?.listStatus ?? null}
+              dateFormat={options.dateFormat}
+              editingDisabled={selectedInvoice?.status === "final"}
               busy={creatingInvoiceId === selectedReservation.id}
               onEdit={() => void withFreshFormOptions(() => setEditingReservation(true))}
               onInvoice={() => void invoiceReservation(selectedReservation)}
@@ -376,7 +378,7 @@ function SchedulePage() {
         caption={viewingInvoice ? viewingInvoice.customer : undefined}
         onClose={() => setViewingInvoice(null)}
       >
-        {viewingInvoice && <InvoiceDetails invoice={viewingInvoice} />}
+        {viewingInvoice && <InvoiceDetails invoice={viewingInvoice} dateFormat={options.dateFormat} />}
       </SideDialog>
       <SideDialog
         open={selectedRoom !== null}
@@ -407,6 +409,7 @@ function SchedulePage() {
               onArchive={() => void changeRoomArchive(selectedRoom.id, true)}
               onCleaningStatus={(status) => void changeRoomStatus(selectedRoom.id, status)}
               today={currentDay}
+              dateFormat={options.dateFormat}
               onReservation={(reservationId) => {
                 setSelectedRoomId(null);
                 openReservation(reservationId);

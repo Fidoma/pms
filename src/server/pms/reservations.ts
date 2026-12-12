@@ -128,7 +128,7 @@ export async function reservationFormOptions() {
   ]);
   rooms.sort((left, right) => roomNumberCollator.compare(left.number, right.number));
   const defaultArticleId = articles.some((article) => article.id === settings.defaultArticleId) ? settings.defaultArticleId : null;
-  return { rooms, contacts, articles, defaultArticleId };
+  return { rooms, contacts, articles, defaultArticleId, dateFormat: settings.dateFormat };
 }
 
 async function validateReferences(input: z.output<typeof reservationInputSchema>): Promise<void> {

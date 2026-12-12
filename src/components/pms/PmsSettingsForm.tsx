@@ -2,7 +2,7 @@ import { formatEuro } from "../../lib/money.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { errorMessage } from "../../lib/format.ts";
+import { dateFormatLabels, dateFormats, errorMessage, type DateFormat } from "../../lib/format.ts";
 import type { Notice } from "../../lib/use-action.ts";
 import { savePmsSettingsOptions, type getReservationFormOptions } from "../../server/functions/pms.ts";
 import { Field } from "../Field.tsx";
@@ -25,6 +25,7 @@ export function PmsSettingsForm({
   const router = useRouter();
   const save = useServerFn(savePmsSettingsOptions);
   const [defaultArticleId, setDefaultArticleId] = useState(options.defaultArticleId ?? "");
+  const [dateFormat, setDateFormat] = useState<DateFormat>(options.dateFormat);
   const [busy, setBusy] = useState(false);
   const [restoringRoomId, setRestoringRoomId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function PmsSettingsForm({
     setBusy(true);
     setError(null);
     try {
-      await save({ data: { defaultArticleId: defaultArticleId || null } });
+      await save({ data: { defaultArticleId: defaultArticleId || null, dateFormat } });
       await router.invalidate();
       onDone({ tone: "ok", text: "PMS-Einstellungen gespeichert." });
     } catch (cause) {
@@ -57,6 +58,17 @@ export function PmsSettingsForm({
               <option key={article.id} value={article.id}>
                 {article.number ? `${article.number} · ` : ""}
                 {article.description} · {formatEuro(article.unitPrice)} {article.priceIncludesTax ? "brutto" : "netto"}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Datumsformat" hint="Gilt für Datumseingaben und Datumsanzeigen im PMS.">
+        {(control) => (
+          <select {...control} value={dateFormat} disabled={busy} onChange={(event) => setDateFormat(event.target.value as DateFormat)}>
+            {dateFormats.map((format) => (
+              <option value={format} key={format}>
+                {dateFormatLabels[format]}
               </option>
             ))}
           </select>

@@ -1,4 +1,4 @@
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, type DateFormat } from "../../lib/format.ts";
 import { formatEuro } from "../../lib/money.ts";
 import type { getPmsInvoiceDetails } from "../../server/functions/pms.ts";
 
@@ -22,7 +22,7 @@ const quantity = (value: number) =>
   new Intl.NumberFormat("de-DE", { minimumFractionDigits: value % 1000 === 0 ? 0 : 1, maximumFractionDigits: 3 }).format(value / 1000);
 
 /** Rechnungsdaten aus der Haben-API; Festschreiben und Buchhaltungsaktionen bleiben in Haben. */
-export function InvoiceDetails({ invoice }: { invoice: Invoice }) {
+export function InvoiceDetails({ invoice, dateFormat }: { invoice: Invoice; dateFormat: DateFormat }) {
   const draft = invoice.status === "draft";
   return (
     <div className="invoice-view">
@@ -38,9 +38,9 @@ export function InvoiceDetails({ invoice }: { invoice: Invoice }) {
       {invoice.intro && <p className="invoice-copy">{invoice.intro}</p>}
 
       <dl className="invoice-meta">
-        <div><dt>Rechnungsdatum</dt><dd>{formatDate(invoice.issueDate)}</dd></div>
-        <div><dt>Fällig am</dt><dd>{formatDate(invoice.dueDate)}</dd></div>
-        {invoice.serviceFrom && invoice.serviceTo && <div><dt>Leistungszeitraum</dt><dd>{formatDate(invoice.serviceFrom)} – {formatDate(invoice.serviceTo)}</dd></div>}
+        <div><dt>Rechnungsdatum</dt><dd>{formatDate(invoice.issueDate, dateFormat)}</dd></div>
+        <div><dt>Fällig am</dt><dd>{formatDate(invoice.dueDate, dateFormat)}</dd></div>
+        {invoice.serviceFrom && invoice.serviceTo && <div><dt>Leistungszeitraum</dt><dd>{formatDate(invoice.serviceFrom, dateFormat)} – {formatDate(invoice.serviceTo, dateFormat)}</dd></div>}
       </dl>
 
       <div className="invoice-lines-wrap">

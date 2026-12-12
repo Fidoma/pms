@@ -9,13 +9,17 @@ export class PmsSettingsError extends UserError {}
 
 export const pmsSettingsInputSchema = z.object({
   defaultArticleId: z.uuid("Bitte einen gültigen Artikel auswählen.").nullable(),
+  dateFormat: z.enum(["DD.MM.YYYY", "MM/DD/YYYY", "YYYY-MM-DD"]),
 });
 
 export type PmsSettingsInput = z.input<typeof pmsSettingsInputSchema>;
 
 export async function getPmsSettings(): Promise<z.output<typeof pmsSettingsInputSchema>> {
-  const [settings] = await db.select({ defaultArticleId: schema.pmsSettings.defaultArticleId }).from(schema.pmsSettings).where(eq(schema.pmsSettings.id, 1));
-  return settings ?? { defaultArticleId: null };
+  const [settings] = await db
+    .select({ defaultArticleId: schema.pmsSettings.defaultArticleId, dateFormat: schema.pmsSettings.dateFormat })
+    .from(schema.pmsSettings)
+    .where(eq(schema.pmsSettings.id, 1));
+  return settings ?? { defaultArticleId: null, dateFormat: "DD.MM.YYYY" };
 }
 
 /** Speichert die installationsweit eindeutigen PMS-Einstellungen mit Audit-Akteur. */
@@ -32,7 +36,7 @@ export async function savePmsSettings(actor: string, input: PmsSettingsInput): P
       .insert(schema.pmsSettings)
       .values({ id: 1, ...values })
       .onConflictDoUpdate({ target: schema.pmsSettings.id, set: { ...values, updatedAt: new Date() } })
-      .returning({ defaultArticleId: schema.pmsSettings.defaultArticleId });
+      .returning({ defaultArticleId: schema.pmsSettings.defaultArticleId, dateFormat: schema.pmsSettings.dateFormat });
     return settings!;
   });
 }
