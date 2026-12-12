@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createHabenContact, listHabenContacts, type HabenContact } from "../haben-api.ts";
@@ -43,10 +42,6 @@ export function matchingCustomer(contacts: HabenContact[], email: string): Haben
   const matches = contacts.filter((contact) => !contact.archived && normalizeEmail(contact.email) === normalizeEmail(email));
   if (matches.length > 1) throw new UserError("Zu dieser E-Mail-Adresse gibt es mehrere Kunden. Bitte im PMS bereinigen oder einen Kunden auswählen.");
   return matches[0] ?? null;
-}
-
-export function reservationImportBookingNumber(sourceMessageId: string): string {
-  return `MAIL-${createHash("sha256").update(sourceMessageId.trim()).digest("hex").slice(0, 12).toUpperCase()}`;
 }
 
 const existingImport = async (sourceMessageId: string) => {
@@ -108,7 +103,6 @@ export async function importReservation(actor: string, raw: ReservationImportInp
       {
         source: "webmail",
         externalId: input.sourceMessageId,
-        bookingNumber: reservationImportBookingNumber(input.sourceMessageId),
       },
     );
     return { id: reservation.id, bookingNumber: reservation.bookingNumber, created: true };

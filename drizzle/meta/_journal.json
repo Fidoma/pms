@@ -57,6 +57,13 @@
       "when": 1797062971986,
       "tag": "0007_pms_date_format",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797063490851,
+      "tag": "0008_sequential_booking_numbers",
+      "breakpoints": true
     }
   ]
 }

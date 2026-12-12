@@ -26,6 +26,12 @@ und enthält eine oder mehrere Zimmerpositionen.
    Zimmer mit eigenen Aufenthaltszeiträumen und Beschreibungen aufnehmen.
 5. Wähle **Anlegen**.
 
+Das PMS vergibt beim Anlegen eine fortlaufende Buchungsnummer. Unter **Einstellungen**
+kannst du ihr Format ändern. `yyyy` steht für das vierstellige Jahr, `yy` für das
+zweistellige Jahr und der abschließende Zahlenblock bestimmt die Zählerbreite. So
+erzeugt `yyyy-0001` beispielsweise `2026-0001`, `2026-0002` und so weiter. Bei einem
+Format mit Jahr beginnt der Zähler im neuen Jahr wieder bei 1.
+
 Über **Bearbeiten** kannst du Kunde und Positionen ändern. Dasselbe Zimmer darf in
 einer Reservierung auch mehrfach im gleichen Zeitraum stehen. Zwischen verschiedenen
 aktiven Reservierungen verhindert Haben weiterhin überschneidende Belegungen, auch

@@ -3,7 +3,6 @@ export { getPmsInvoice, listPmsInvoices } from "./billing.ts";
 export {
   importReservation,
   matchingCustomer,
-  reservationImportBookingNumber,
   reservationImportInputSchema,
   reservationImportOptions,
   type ReservationImportInput,

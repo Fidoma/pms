@@ -1,6 +1,6 @@
 import { grossPrice } from "../../lib/money.ts";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../actor.ts";
 import { db, schema } from "./database.ts";
@@ -9,6 +9,7 @@ import { createPmsInvoiceDraft, getPmsInvoice, pmsInvoicePeriod, updatePmsInvoic
 import { activeHostArticles, activeHostCustomers, hostArticles, hostContacts } from "./host-data.ts";
 import { getPmsSettings } from "./settings.ts";
 import { listRooms } from "./rooms.ts";
+import { formatBookingNumber } from "../../lib/booking-number.ts";
 
 export class ReservationError extends UserError {}
 
@@ -43,7 +44,6 @@ export type ReservationInput = z.input<typeof reservationInputSchema>;
 export interface ReservationSource {
   source: string;
   externalId: string;
-  bookingNumber?: string;
 }
 export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
@@ -128,7 +128,7 @@ export async function reservationFormOptions() {
   ]);
   rooms.sort((left, right) => roomNumberCollator.compare(left.number, right.number));
   const defaultArticleId = articles.some((article) => article.id === settings.defaultArticleId) ? settings.defaultArticleId : null;
-  return { rooms, contacts, articles, defaultArticleId, dateFormat: settings.dateFormat };
+  return { rooms, contacts, articles, defaultArticleId, dateFormat: settings.dateFormat, bookingNumberFormat: settings.bookingNumberFormat };
 }
 
 async function validateReferences(input: z.output<typeof reservationInputSchema>): Promise<void> {
@@ -203,11 +203,23 @@ export async function createReservation(actor: string, input: ReservationInput, 
     withActor(actor, async (tx) => {
       const first = values.items[0]!;
       const id = randomUUID();
+      const year = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Europe/Berlin" }).format(new Date()));
+      await tx.insert(schema.pmsSettings).values({ id: 1 }).onConflictDoNothing();
+      const [numbering] = await tx
+        .update(schema.pmsSettings)
+        .set({
+          bookingNumberCounter: sql<number>`case when ${schema.pmsSettings.bookingNumberFormat} ~* 'y{2}' and ${schema.pmsSettings.bookingNumberYear} is distinct from ${year} then 1 else ${schema.pmsSettings.bookingNumberCounter} + 1 end`,
+          bookingNumberYear: year,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.pmsSettings.id, 1))
+        .returning({ format: schema.pmsSettings.bookingNumberFormat, counter: schema.pmsSettings.bookingNumberCounter });
+      if (!numbering) throw new ReservationError("Die Buchungsnummer konnte nicht erzeugt werden.");
       const [row] = await tx
         .insert(schema.pmsReservations)
         .values({
           id,
-          bookingNumber: source?.bookingNumber ?? `PMS-${id.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+          bookingNumber: formatBookingNumber(numbering.format, numbering.counter, year),
           contactId: values.contactId,
           roomId: first.roomId,
           arrivalDate: first.arrivalDate,

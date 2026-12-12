@@ -6,6 +6,7 @@ import { dateFormatLabels, dateFormats, errorMessage, type DateFormat } from "..
 import type { Notice } from "../../lib/use-action.ts";
 import { savePmsSettingsOptions, type getReservationFormOptions } from "../../server/functions/pms.ts";
 import { Field } from "../Field.tsx";
+import { formatBookingNumber, validBookingNumberFormat } from "../../lib/booking-number.ts";
 
 type Options = Awaited<ReturnType<typeof getReservationFormOptions>>;
 type ArchivedRoom = { id: string; number: string; name: string };
@@ -26,6 +27,7 @@ export function PmsSettingsForm({
   const save = useServerFn(savePmsSettingsOptions);
   const [defaultArticleId, setDefaultArticleId] = useState(options.defaultArticleId ?? "");
   const [dateFormat, setDateFormat] = useState<DateFormat>(options.dateFormat);
+  const [bookingNumberFormat, setBookingNumberFormat] = useState(options.bookingNumberFormat);
   const [busy, setBusy] = useState(false);
   const [restoringRoomId, setRestoringRoomId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function PmsSettingsForm({
     setBusy(true);
     setError(null);
     try {
-      await save({ data: { defaultArticleId: defaultArticleId || null, dateFormat } });
+      await save({ data: { defaultArticleId: defaultArticleId || null, dateFormat, bookingNumberFormat } });
       await router.invalidate();
       onDone({ tone: "ok", text: "PMS-Einstellungen gespeichert." });
     } catch (cause) {
@@ -72,6 +74,25 @@ export function PmsSettingsForm({
               </option>
             ))}
           </select>
+        )}
+      </Field>
+      <Field
+        label="Buchungsnummernformat"
+        hint={
+          validBookingNumberFormat(bookingNumberFormat)
+            ? `Vorschau: ${formatBookingNumber(bookingNumberFormat, 1, new Date().getFullYear())}. yyyy steht für das vierstellige, yy für das zweistellige Jahr.`
+            : "Beispiele: yyyy-0001 oder pms-yy-01. Der Zahlenblock am Ende bestimmt die Stellenzahl des fortlaufenden Zählers."
+        }
+      >
+        {(control) => (
+          <input
+            {...control}
+            value={bookingNumberFormat}
+            maxLength={50}
+            required
+            disabled={busy}
+            onChange={(event) => setBookingNumberFormat(event.target.value)}
+          />
         )}
       </Field>
       <section className="pms-settings-archived" aria-labelledby="pms-settings-archived-title">

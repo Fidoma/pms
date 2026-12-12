@@ -51,6 +51,9 @@ export const pmsSettings = pgTable("pms_settings", {
   id: smallint("id").primaryKey().default(1),
   defaultArticleId: uuid("default_article_id"),
   dateFormat: text("date_format", { enum: ["DD.MM.YYYY", "MM/DD/YYYY", "YYYY-MM-DD"] }).notNull().default("DD.MM.YYYY"),
+  bookingNumberFormat: text("booking_number_format").notNull().default("PMS-yyyy-0001"),
+  bookingNumberCounter: integer("booking_number_counter").notNull().default(0),
+  bookingNumberYear: smallint("booking_number_year"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [check("pms_settings_single_row", sql`${table.id} = 1`)]);
 
